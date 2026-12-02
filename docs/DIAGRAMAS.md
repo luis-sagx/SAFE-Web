@@ -122,8 +122,11 @@ sequenceDiagram
     N->>I: proxy /api/auth/*
     I->>I: valida cédula (módulo 10), hashea (bcrypt/HMAC)
     I->>DI: INSERT Participant
-    I-->>P: { accessToken (15 min, typ:access), participant }<br/>+ Set-Cookie: mic-refresh-token (httpOnly, 12h, typ:refresh)
-    Note over P,I: El refresh token nunca llega a JS: accessToken se guarda<br/>en localStorage, la cookie la maneja el navegador solo.
+    I-->>P: Correo enviado para confirmar la cuenta
+    P->>N: POST /api/auth/confirm-email con token del enlace
+    N->>I: proxy /api/auth/*
+    I-->>P: { accessToken (15 min, typ:access), participant }<br/>+ Set-Cookie: mic-refresh-token (HttpOnly, 12h, typ:refresh)
+    Note over P,I: El frontend guarda el token de acceso en memoria.<br/>El navegador maneja la cookie.
 
     P->>N: POST /api/runs {scenarioId, outcome, decisions...} + accessToken
     N->>E: proxy /api/runs/*
@@ -133,7 +136,7 @@ sequenceDiagram
 
     Note over I,E: Ninguna llamada de red entre I y E.<br/>Todo lo necesario viaja en el access token.
 
-    Note over P,I: --- 15 min después: el access token vence ---
+    Note over P,I: El frontend renueva al recargar una sesión vigente<br/>o al vencer el token de acceso durante su uso.
     P->>N: POST /api/auth/refresh (sin body, cookie automática)
     N->>I: proxy /api/auth/*
     I->>I: verifica typ:refresh de la cookie (typ:access aquí → 401)

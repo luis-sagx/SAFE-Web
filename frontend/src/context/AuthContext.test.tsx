@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INACTIVITY_LIMIT_MS, INACTIVITY_WARNING_MS } from '../hooks/useInactivityLogout'
-import { getToken, setToken } from '../lib/api'
+import { getSessionMarker, getToken, SESSION_MARKER_KEY, setToken } from '../lib/api'
 import { AuthProvider, useAuth } from './AuthContext'
 
 const { fetchMeMock, loginMock, logoutMock } = vi.hoisted(() => ({
@@ -65,6 +66,7 @@ describe('AuthProvider: cierre por inactividad', () => {
   afterEach(() => {
     // sonner guarda los avisos en un estado global que sobrevive al desmontaje.
     toast.dismiss()
+    setToken(null)
     vi.useRealTimers()
   })
 
@@ -199,5 +201,71 @@ describe('AuthProvider: cierre por inactividad', () => {
 
     expect(logoutMock).not.toHaveBeenCalled()
     expect(screen.queryByText(NOTICE)).toBeNull()
+  })
+
+  it('recupera una sesión de la versión anterior con la cookie y borra el token persistido', async () => {
+    setToken(null)
+    localStorage.setItem('mic-access-token', 'anterior')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ accessToken: 'en-memoria', participant: PARTICIPANT })),
+    )
+
+    render(
+      <StrictMode>
+        <AuthProvider><SessionStatus /></AuthProvider>
+      </StrictMode>,
+    )
+    await advance(0)
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/auth/refresh', expect.objectContaining({
+      method: 'POST', credentials: 'same-origin',
+    }))
+    expect(screen.getByText('Con sesión')).toBeDefined()
+    expect(getToken()).toBe('en-memoria')
+    expect(localStorage.getItem('mic-access-token')).toBeNull()
+  })
+
+  it('mantiene las páginas públicas disponibles y recupera la sesión al reintentar una caída de red', async () => {
+    setToken(null)
+    localStorage.setItem('mic-access-token', 'anterior')
+    vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new Error('Sin conexión'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: 'recuperado', participant: PARTICIPANT })))
+    render(<AuthProvider><Toaster /><p>Página pública</p><SessionStatus /></AuthProvider>)
+    await advance(100)
+    expect(screen.getByText('Página pública')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await advance(0)
+    expect(screen.getByText('Con sesión')).toBeDefined()
+  })
+
+  it('no restaura una sesión revocada en otra pestaña mientras el servidor responde', async () => {
+    setToken(null)
+    localStorage.setItem('mic-access-token', 'anterior')
+    let finish: (response: Response) => void = () => {}
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    await renderSession()
+
+    const previous = getSessionMarker()
+    localStorage.setItem(SESSION_MARKER_KEY, 'closed:otra-pestaña')
+    fireEvent(window, new StorageEvent('storage', { key: SESSION_MARKER_KEY, oldValue: previous, newValue: 'closed:otra-pestaña' }))
+    finish(new Response(JSON.stringify({ accessToken: 'tardío', participant: PARTICIPANT })))
+    await advance(0)
+
+    expect(screen.getByText('Sin sesión')).toBeDefined()
+    expect(getToken()).toBeNull()
+    expect(logoutMock).not.toHaveBeenCalled()
+  })
+
+  it('si la cookie anterior ya venció, lleva al ingreso sin bucle de renovación', async () => {
+    setToken(null)
+    localStorage.setItem('mic-access-token', 'anterior')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }))
+    const view = render(<AuthProvider><SessionStatus /></AuthProvider>)
+    await advance(0)
+    expect(screen.getByText('Sin sesión')).toBeDefined()
+    view.unmount()
+    await renderSession()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

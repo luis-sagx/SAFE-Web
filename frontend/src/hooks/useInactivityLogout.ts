@@ -19,7 +19,7 @@ const ACTIVITY_EVENTS = [
   'scroll',
 ] as const
 
-function recordActivity(): void {
+export function recordActivity(): void {
   localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()))
 }
 
@@ -62,7 +62,9 @@ export function useInactivityLogout(enabled: boolean, onExpire: () => void): Ina
   useEffect(() => {
     if (!enabled) return
 
-    recordActivity()
+    // Restaurar otra pestaña no equivale a responder el aviso.
+    if (localStorage.getItem(LAST_ACTIVITY_KEY) === null) recordActivity()
+    check()
     let lastWrite = Date.now()
 
     const handleActivity = () => {
