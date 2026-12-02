@@ -1,10 +1,43 @@
+import { isInactivityExpired } from '../hooks/useInactivityLogout'
+
 // Único punto de contacto con el backend: ningún componente llama a fetch.
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api'
 
-// Access token en localStorage (vive 15 min); riesgo de XSS acotado por la CSP.
-// El refresh token nunca pasa por aquí: va en cookie httpOnly que solo el
-// backend lee, adjuntada solo en POST /auth/refresh (SameSite=Strict).
-const TOKEN_KEY = 'mic-access-token'
+const LEGACY_TOKEN_KEY = 'mic-access-token'
+// Señal entre pestañas. El servidor nunca recibe esta marca.
+export const SESSION_MARKER_KEY = 'mic-session-state'
+let accessToken: { value: string; marker: string | null; participantId?: string } | null = null
+
+export function getSessionMarker(): string | null {
+  return localStorage.getItem(SESSION_MARKER_KEY)
+}
+
+export function canRestoreSession(): boolean {
+  const marker = getSessionMarker()
+  return Boolean(marker?.startsWith('active:') || (marker === null && localStorage.getItem(LEGACY_TOKEN_KEY)))
+}
+
+export function migrateLegacySession(): void {
+  if (localStorage.getItem(LEGACY_TOKEN_KEY) === null) return
+  if (getSessionMarker() === null) changeSessionMarker('active')
+  localStorage.removeItem(LEGACY_TOKEN_KEY)
+}
+
+function changeSessionMarker(state: 'active' | 'closed'): void {
+  const nonce = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  localStorage.setItem(SESSION_MARKER_KEY, `${state}:${nonce}`)
+}
+
+export function rememberSession(session: Session): void {
+  changeSessionMarker('active')
+  setToken(session.accessToken, session.participant.id)
+}
+
+export function forgetSession(): void {
+  setToken(null)
+  changeSessionMarker('closed')
+  localStorage.removeItem(LEGACY_TOKEN_KEY)
+}
 
 export interface Participant {
   id: string
@@ -87,15 +120,11 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  return accessToken?.marker === getSessionMarker() ? accessToken.value : null
 }
 
-export function setToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(TOKEN_KEY)
-  }
+export function setToken(token: string | null, participantId?: string): void {
+  accessToken = token ? { value: token, marker: getSessionMarker(), participantId } : null
 }
 
 interface RequestOptions {
@@ -104,18 +133,15 @@ interface RequestOptions {
   auth?: boolean
 }
 
-function requestHeaders(body: unknown, auth: boolean): Record<string, string> {
+function requestHeaders(body: unknown, token: string | null): Record<string, string> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
-  const token = auth ? getToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
   return headers
 }
 
 async function throwResponseError(response: Response): Promise<never> {
-  if (response.status === 401) setToken(null)
-
   const detail = (await response.json().catch(() => null)) as {
     message?: string | string[]
   } | null
@@ -131,39 +157,69 @@ async function throwResponseError(response: Response): Promise<never> {
   throw new ApiError(message ?? 'No se pudo conectar con el servidor.', response.status)
 }
 
-/// Varias peticiones pueden vencer a la vez (varias pestañas, varias llamadas
-/// en paralelo): sin esto cada una dispararía su propio POST /auth/refresh.
-/// Comparten esta promesa y solo se llama al backend una vez.
-let refreshInProgress: Promise<boolean> | null = null
+let cookieOperation: Promise<unknown> | undefined
 
-function refreshSession(): Promise<boolean> {
-  if (refreshInProgress) {
-    return refreshInProgress
+// El navegador aplica Set-Cookie antes de que podamos descartar la respuesta.
+// Ordenamos las operaciones también entre pestañas cuando hay Web Locks.
+export function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  if (navigator.locks) return navigator.locks.request('mic-auth-cookie', operation)
+  const result = cookieOperation ? cookieOperation.then(operation, operation) : operation()
+  cookieOperation = result
+  const finish = () => {
+    if (cookieOperation === result) cookieOperation = undefined
   }
+  void result.then(finish, finish)
+  return result
+}
 
-  refreshInProgress = (async () => {
-    try {
-      // Sin body: el refresh token va en la cookie httpOnly, no lo toca JS.
-      const session = await request<Session>('/auth/refresh', {
-        method: 'POST',
-        auth: false,
-      })
-      setToken(session.accessToken)
-      return true
-    } catch {
-      return false
-    }
-  })().finally(() => {
-    refreshInProgress = null
+let refreshInProgress: { marker: string | null; promise: Promise<Session | null> } | undefined
+
+export function restoreSession(): Promise<Session | null> {
+  const marker = getSessionMarker()
+  if (!canRestoreSession() && !getToken()) return Promise.resolve(null)
+  if (refreshInProgress?.marker === marker) return refreshInProgress.promise
+  const participantId = accessToken?.marker === marker ? accessToken.participantId : undefined
+
+  const promise = withSessionLock(async () => {
+    if (getSessionMarker() !== marker || isInactivityExpired()) return null
+    const session = await request<Session>('/auth/refresh', { method: 'POST', auth: false })
+    if (getSessionMarker() !== marker || isInactivityExpired()) return null
+    if (participantId && session.participant.id !== participantId) return null
+    setToken(session.accessToken, session.participant.id)
+    return session
   })
+  refreshInProgress = { marker, promise }
+  const finish = () => {
+    if (refreshInProgress?.promise === promise) refreshInProgress = undefined
+  }
+  void promise.then(finish, finish)
+  return promise
+}
 
-  return refreshInProgress
+async function refreshAfterUnauthorized(marker: string | null, token: string | null): Promise<boolean> {
+  if (!token || marker !== getSessionMarker() || isInactivityExpired()) return false
+  const current = getToken()
+  if (current && current !== token) return true
+  try {
+    return Boolean(await restoreSession()) && marker === getSessionMarker() && !isInactivityExpired()
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return false
+    throw error
+  }
+}
+
+function discardRejectedToken(marker: string | null, token: string | null): void {
+  if (marker === getSessionMarker() && token === getToken()) setToken(null)
 }
 
 // POST /auth/logout borra la cookie httpOnly del refresh token en el servidor:
 // JS no puede leerla ni borrarla, y sin esto quedaría viva para el siguiente usuario.
 export function logout(): Promise<null> {
-  return request<null>('/auth/logout', { method: 'POST', auth: false })
+  const marker = getSessionMarker()
+  return withSessionLock(async () => {
+    if (getSessionMarker() !== marker) return null
+    return request<null>('/auth/logout', { method: 'POST', auth: false })
+  })
 }
 
 async function request<T>(
@@ -172,10 +228,12 @@ async function request<T>(
   retried = false,
 ): Promise<T> {
   const { method = 'GET', body, auth = true } = options
+  const marker = auth ? getSessionMarker() : null
+  const token = auth ? getToken() : null
 
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
-    headers: requestHeaders(body, auth),
+    headers: requestHeaders(body, token),
     // Sin esto el navegador no manda (ni guarda) la cookie httpOnly del
     // refresh token en /auth/refresh. Mismo origen siempre (gateway único),
     // así que no hace falta 'include' ni CORS con credenciales.
@@ -190,8 +248,11 @@ async function request<T>(
   // Access token vencido: se intenta renovar UNA vez con la cookie del
   // refresh token antes de rendirse. `auth` excluye la propia llamada a
   // /auth/refresh, que nunca debe reintentarse a sí misma.
-  if (response.status === 401 && auth && !retried && (await refreshSession())) {
-    return request<T>(path, options, true)
+  if (response.status === 401 && auth) {
+    if (!retried && (await refreshAfterUnauthorized(marker, token)) && marker === getSessionMarker()) {
+      return request<T>(path, options, true)
+    }
+    discardRejectedToken(marker, token)
   }
 
   return throwResponseError(response)
@@ -206,26 +267,22 @@ async function requestBlob(
   retried = false,
 ): Promise<Blob> {
   const { method = 'POST', body } = options
+  const marker = getSessionMarker()
   const token = getToken()
-  const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
 
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
-    headers,
+    headers: requestHeaders(body, token),
     credentials: 'same-origin',
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
   if (!response.ok) {
-    if (response.status === 401 && !retried && (await refreshSession())) {
+    if (response.status === 401 && !retried && (await refreshAfterUnauthorized(marker, token)) && marker === getSessionMarker()) {
       return requestBlob(path, options, true)
     }
     if (response.status === 401) {
-      setToken(null)
+      discardRejectedToken(marker, token)
     }
     throw new ApiError('No se pudo obtener el archivo.', response.status)
   }

@@ -4,12 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { toast } from 'sonner'
 import InactivityDialog from '../components/InactivityDialog'
-import { isInactivityExpired, useInactivityLogout } from '../hooks/useInactivityLogout'
+import { isInactivityExpired, recordActivity, useInactivityLogout } from '../hooks/useInactivityLogout'
 import * as api from '../lib/api'
 import type { Credentials, Participant } from '../lib/api'
 
@@ -76,6 +77,7 @@ function initialsOf(participant: Participant | null): string {
 }
 
 const INACTIVITY_TOAST_ID = 'session-inactive'
+const RESTORE_TOAST_ID = 'session-restore-failed'
 
 // Sin duración: quien se ausentó tiene que encontrarlo al volver.
 function notifyInactivity(): void {
@@ -86,66 +88,131 @@ function notifyInactivity(): void {
   })
 }
 
-// La cookie httpOnly del refresh token no la puede borrar JS: hay que pedirlo al
-// servidor, sin esperar la respuesta para cerrar sesión de inmediato.
-function discardCredentials(): void {
-  void api.logout().catch(() => {})
-  api.setToken(null)
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [participant, setParticipant] = useState<Participant | null>(null)
-  // Se cerró la pestaña y se volvió pasado el límite: no hay sesión que rehidratar.
-  const [expiredOnLoad] = useState(() => Boolean(api.getToken()) && isInactivityExpired())
-  const [loading, setLoading] = useState(Boolean(api.getToken()) && !expiredOnLoad)
+  const [loading, setLoading] = useState(() => Boolean(api.getToken()) || api.canRestoreSession())
   const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const observedMarker = useRef(api.getSessionMarker())
 
-  // Tras recargar hay token pero no participante en memoria: se rehidrata contra el API.
+  const logout = useCallback(() => {
+    api.forgetSession()
+    observedMarker.current = api.getSessionMarker()
+    // La sesión se cierra localmente aunque falle la eliminación de la cookie.
+    void api.logout().catch(() => {})
+    setParticipant(null)
+    setOnboardingDismissed(false)
+    toast.dismiss(RESTORE_TOAST_ID)
+    setLoading(false)
+  }, [])
+
+  const logoutByInactivity = useCallback(() => {
+    logout()
+    notifyInactivity()
+  }, [logout])
+
   useEffect(() => {
-    if (!api.getToken()) {
+    const synchronize = (event: StorageEvent) => {
+      if (event.key !== api.SESSION_MARKER_KEY && event.key !== null) return
+      const marker = api.getSessionMarker()
+      if (marker === observedMarker.current) return
+      observedMarker.current = marker
+      api.setToken(null)
+      setParticipant(null)
+      setOnboardingDismissed(false)
+      toast.dismiss(RESTORE_TOAST_ID)
+      setLoading(api.canRestoreSession())
+      setRestoreAttempt((attempt) => attempt + 1)
+    }
+    window.addEventListener('storage', synchronize)
+    return () => window.removeEventListener('storage', synchronize)
+  }, [])
+
+  useEffect(() => {
+    api.migrateLegacySession()
+    const marker = api.getSessionMarker()
+    observedMarker.current = marker
+    const existingToken = api.getToken()
+    if (!existingToken && !api.canRestoreSession()) {
+      setLoading(false)
       return
     }
 
-    if (expiredOnLoad) {
-      discardCredentials()
-      notifyInactivity()
+    if (isInactivityExpired()) {
+      logoutByInactivity()
       return
     }
 
     let cancelled = false
-
-    api
-      .fetchMe()
+    const isCurrent = () => !cancelled && marker === api.getSessionMarker()
+    const restore = existingToken
+      ? api.fetchMe()
+      : api.restoreSession().then((session) => session?.participant ?? null)
+    restore
       .then((me) => {
-        if (!cancelled) setParticipant(me)
+        if (!isCurrent()) return
+        if (isInactivityExpired()) {
+          logoutByInactivity()
+          return
+        }
+        setParticipant(me)
+        setLoading(false)
       })
-      .catch(() => {
-        if (!cancelled) setParticipant(null)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+      .catch((error: unknown) => {
+        if (!isCurrent()) return
+        if (error instanceof api.ApiError && error.status === 401) {
+          api.forgetSession()
+          observedMarker.current = api.getSessionMarker()
+          setLoading(false)
+        } else if (!existingToken) {
+          toast.error('No pudimos recuperar tu sesión.', {
+            id: RESTORE_TOAST_ID,
+            duration: Infinity,
+            dismissible: false,
+            action: { label: 'Reintentar', onClick: () => setRestoreAttempt((attempt) => attempt + 1) },
+            cancel: { label: 'Cerrar sesión', onClick: logout },
+          })
+        } else {
+          api.setToken(null)
+          setLoading(false)
+        }
       })
 
     return () => {
       cancelled = true
     }
-  }, [expiredOnLoad])
+  }, [restoreAttempt, logout, logoutByInactivity])
 
-  const startSession = useCallback((session: api.Session) => {
-    toast.dismiss(INACTIVITY_TOAST_ID)
-    api.setToken(session.accessToken)
-    setParticipant(session.participant)
-    setOnboardingDismissed(false)
-    return session.participant
+  const startSession = useCallback((authenticate: () => Promise<api.Session>) => {
+    const marker = api.getSessionMarker()
+    const checkMarker = () => {
+      if (marker !== api.getSessionMarker()) {
+        throw new Error('La sesión cambió en otra pestaña. Vuelve a intentarlo.')
+      }
+    }
+    return api.withSessionLock(async () => {
+      checkMarker()
+      const session = await authenticate()
+      checkMarker()
+      toast.dismiss(INACTIVITY_TOAST_ID)
+      toast.dismiss(RESTORE_TOAST_ID)
+      recordActivity()
+      api.rememberSession(session)
+      observedMarker.current = api.getSessionMarker()
+      setParticipant(session.participant)
+      setOnboardingDismissed(false)
+      setLoading(false)
+      return session.participant
+    })
   }, [])
 
   const login = useCallback(
-    async (email: string, password: string) => startSession(await api.login(email, password)),
+    (email: string, password: string) => startSession(() => api.login(email, password)),
     [startSession],
   )
 
   const confirmEmail = useCallback(
-    async (token: string) => startSession(await api.confirmEmail(token)),
+    (token: string) => startSession(() => api.confirmEmail(token)),
     [startSession],
   )
 
@@ -156,17 +223,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return api.register(credentials)
   }, [])
 
-  const logout = useCallback(() => {
-    discardCredentials()
-    setParticipant(null)
-    setOnboardingDismissed(false)
-  }, [])
-
-  const logoutByInactivity = useCallback(() => {
-    logout()
-    notifyInactivity()
-  }, [logout])
-
   const { secondsLeft, stayConnected } = useInactivityLogout(
     Boolean(participant),
     logoutByInactivity,
@@ -175,7 +231,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Se marca "visto" para esta sesión sin importar el valor elegido: desmarcada
   // solo reactiva la bienvenida en el próximo ingreso, no en esta sesión.
   const markOnboardingAsSeen = useCallback(async (seen: boolean) => {
+    const marker = api.getSessionMarker()
     const updated = await api.patchMe({ onboardingVisto: seen })
+    if (marker !== api.getSessionMarker()) return
     setParticipant(updated)
     setOnboardingDismissed(true)
   }, [])

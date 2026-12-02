@@ -53,10 +53,12 @@ function runFixture() {
 describe('api', () => {
   beforeEach(() => {
     localStorage.clear()
+    setToken(null)
   })
 
   it('adjunta el token guardado en las peticiones autenticadas', async () => {
     setToken('t0ken')
+    expect(localStorage.getItem('mic-access-token')).toBeNull()
     const fetchMock = mockFetch({ json: () => Promise.resolve({ id: 'p1' }) })
 
     await fetchMe()
@@ -274,6 +276,22 @@ describe('api', () => {
 
     await expect(fetchMe()).rejects.toBeInstanceOf(ApiError)
     expect(getToken()).toBeNull()
+  })
+
+  it('puede volver a renovar si la primera renovación falló por la red', async () => {
+    setToken('vencido')
+    const denied = () => new Response('{}', { status: 401 })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(denied())
+      .mockRejectedValueOnce(new Error('Sin conexión'))
+      .mockResolvedValueOnce(denied())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: 'nuevo', participant: { id: 'p1' } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'p1' })))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchMe()).rejects.toThrow('Sin conexión')
+    await expect(fetchMe()).resolves.toEqual({ id: 'p1' })
+    expect(getToken()).toBe('nuevo')
   })
 
   // Nest manda `message` como arreglo cuando falla la validación del DTO.
