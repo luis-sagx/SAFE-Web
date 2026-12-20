@@ -49,9 +49,10 @@ function fakeRequest(
 }
 
 describe('AuthController.register', () => {
-  it('delega en el servicio y devuelve solo el correo, sin poner cookie', async () => {
+  it('devuelve el correo y el estado del envío, sin poner cookie de sesión', async () => {
     const service = {
-      register: () => Promise.resolve({ email: 'ana@correo.com' }),
+      register: () =>
+        Promise.resolve({ email: 'ana@correo.com', emailSent: true }),
     } as unknown as AuthService;
 
     const controller = new AuthController(service);
@@ -63,7 +64,7 @@ describe('AuthController.register', () => {
       password: 'ClaveSegura123!',
     });
 
-    expect(result).toEqual({ email: 'ana@correo.com' });
+    expect(result).toEqual({ email: 'ana@correo.com', emailSent: true });
   });
 });
 

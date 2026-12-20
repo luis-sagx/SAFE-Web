@@ -34,6 +34,7 @@ describe('RegisterDto.email: correos temporales', () => {
 
   it('rechaza proveedores temporales y sus subdominios', () => {
     expect(validate({ email: 'ana@mailinator.com' })).toContain('email');
+    expect(validate({ email: 'ana@hiding-post.com' })).toContain('email');
     expect(validate({ email: 'ana@sub.mailinator.com' })).toContain('email');
     expect(validate({ email: '  Ana@YOPMAIL.COM ' })).toContain('email');
   });
