@@ -5,6 +5,7 @@ import AuthLayout from "../components/AuthLayout";
 import Field from "../components/Campo";
 import LoadingScreen from "../components/PantallaCarga";
 import { useAuth } from "../context/AuthContext";
+import { ApiError } from "../lib/api";
 import { isEcuadorianId, normalizeEcuadorianId } from "../lib/cedula";
 import { PASSWORD_POLICY } from "../lib/passwordPolicy";
 
@@ -19,6 +20,7 @@ function Registration() {
   const [password, setPassword] = useState("");
   const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [error, setError] = useState("");
+  const [registrationConflict, setRegistrationConflict] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
@@ -58,24 +60,16 @@ function Registration() {
       ? `${lastName.length}/${NAME_MAX}`
       : undefined;
 
-  // El backend es la autoridad; repetir el dominio aquí permite avisar antes
-  // del envío y evita que la persona descubra el requisito por una respuesta del servidor.
   const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const emailFormatIsValid = EMAIL_FORMAT.test(email);
-  const emailHasAllowedDomain = email.trim().toLowerCase().endsWith("@espe.edu.ec");
-  const emailError = emailTouched && email.length > 0
-    ? !emailFormatIsValid
+  const emailFormatIsValid = EMAIL_FORMAT.test(email.trim());
+  const emailError =
+    emailTouched && email.length > 0 && !emailFormatIsValid
       ? "El correo no tiene un formato válido."
-      : !emailHasAllowedDomain
-        ? "Usa tu correo institucional @espe.edu.ec."
-        : undefined
-    : undefined;
+      : undefined;
 
   // Misma política que `register.dto.ts`: 8 caracteres, una mayúscula, un
-  // número y un carácter especial. Repetida aquí a propósito,a diferencia
-  // del dominio del correo, esta regla sí necesita reflejarse en el cliente
-  // para el indicador de fortaleza en vivo, que no tiene ningún equivalente
-  // en el servidor al que consultarle mientras se escribe.
+  // número y un carácter especial. Se repite para el indicador de fortaleza
+  // mientras la persona escribe.
   const invalidPassword =
     passwordTouched && password.length > 0 && !PASSWORD_POLICY.test(password);
 
@@ -135,6 +129,7 @@ function Registration() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    setRegistrationConflict(false);
 
     // El backend valida igual; esto solo evita un viaje al servidor. El aviso
     // sale debajo del campo, no en el mensaje general junto al botón.
@@ -164,12 +159,6 @@ function Registration() {
       return;
     }
 
-    if (!emailHasAllowedDomain) {
-      setEmailTouched(true);
-      document.getElementById("email")?.focus();
-      return;
-    }
-
     if (!PASSWORD_POLICY.test(password)) {
       setPasswordTouched(true);
       setError(
@@ -188,16 +177,17 @@ function Registration() {
     setSubmitting(true);
 
     try {
-      const { email: confirmedEmail } = await register({
+      const { email: pendingEmail, emailSent } = await register({
         nombre: name,
         apellido: lastName,
         email,
         cedula: normalizedEcuadorianId,
         password,
       });
-      void navigate("/revisa-tu-correo", { state: { email: confirmedEmail } });
+      void navigate("/revisa-tu-correo", { state: { email: pendingEmail, emailSent } });
     } catch (submitError) {
       setError((submitError as Error).message);
+      setRegistrationConflict(submitError instanceof ApiError && submitError.status === 409);
     } finally {
       setSubmitting(false);
     }
@@ -274,7 +264,7 @@ function Registration() {
           onChange={setEmail}
           onBlur={() => setEmailTouched(true)}
           autoComplete="email"
-          placeholder="nombre@espe.edu.ec"
+          placeholder="tu@correo.com"
           maxLength={120}
           error={emailError}
         />
@@ -370,6 +360,12 @@ function Registration() {
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
+        )}
+
+        {registrationConflict && (
+          <Link to="/revisa-tu-correo?cambiar=1" className="text-sm font-medium text-link underline">
+            Cambiar el correo de un registro pendiente
+          </Link>
         )}
 
         <button

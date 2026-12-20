@@ -14,36 +14,45 @@ function validate(overrides: Record<string, unknown>) {
   return validateSync(dto).map((e) => e.property);
 }
 
-describe('RegisterDto.email: dominio institucional', () => {
-  it('acepta el dominio institucional exacto', () => {
+describe('RegisterDto.email: correos temporales', () => {
+  it('acepta el dominio institucional y proveedores conocidos', () => {
     expect(validate({ email: 'ana@espe.edu.ec' })).toEqual([]);
+    expect(validate({ email: 'ana@gmail.com' })).toEqual([]);
+    expect(validate({ email: 'ana@outlook.com' })).toEqual([]);
+    expect(validate({ email: 'ana@proton.me' })).toEqual([]);
   });
 
-  it('rechaza proveedores y otros dominios ecuatorianos', () => {
-    expect(validate({ email: 'ana@gmail.com' })).toContain('email');
-    expect(validate({ email: 'ana@epn.edu.ec' })).toContain('email');
-    expect(validate({ email: 'ana@mail.usfq.edu.ec' })).toContain('email');
-    expect(validate({ email: 'ana@miempresa.com.ec' })).toContain('email');
+  it('acepta dominios ecuatorianos', () => {
+    expect(validate({ email: 'ana@epn.edu.ec' })).toEqual([]);
+    expect(validate({ email: 'ana@mail.usfq.edu.ec' })).toEqual([]);
+    expect(validate({ email: 'ana@miempresa.com.ec' })).toEqual([]);
   });
 
   it('normaliza antes de validar', () => {
     expect(validate({ email: '  Ana@ESPE.EDU.EC ' })).toEqual([]);
   });
 
-  it('rechaza un proveedor desechable', () => {
+  it('rechaza proveedores temporales y sus subdominios', () => {
     expect(validate({ email: 'ana@mailinator.com' })).toContain('email');
+    expect(validate({ email: 'ana@hiding-post.com' })).toContain('email');
+    expect(validate({ email: 'ana@sub.mailinator.com' })).toContain('email');
+    expect(validate({ email: '  Ana@YOPMAIL.COM ' })).toContain('email');
   });
 
-  it('rechaza un dominio inventado que no es .ec', () => {
-    expect(validate({ email: 'ana@dominioinventado.xyz' })).toContain('email');
-  });
-
-  it('no se deja engañar por un sufijo parecido a .ec', () => {
-    expect(validate({ email: 'ana@midominio-ec.com' })).toContain('email');
+  it('acepta dominios propios y nombres parecidos a un dominio bloqueado', () => {
+    expect(validate({ email: 'ana@miempresa.com' })).toEqual([]);
+    expect(validate({ email: 'ana@nomailinator.com' })).toEqual([]);
   });
 
   it('un correo con formato inválido da un solo error', () => {
     expect(validate({ email: 'noesuncorreo' })).toEqual(['email']);
+    const dto = plainToInstance(RegisterDto, { email: 'ana@@mailinator.com' });
+    const emailError = validateSync(dto).find(
+      ({ property }) => property === 'email',
+    );
+    expect(emailError?.constraints).toEqual({
+      isEmail: 'El correo no tiene un formato válido.',
+    });
   });
 });
 

@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import InactivityDialog from '../components/InactivityDialog'
 import { isInactivityExpired, recordActivity, useInactivityLogout } from '../hooks/useInactivityLogout'
 import * as api from '../lib/api'
-import type { Credentials, Participant } from '../lib/api'
+import type { Credentials, Participant, PendingRegistration } from '../lib/api'
 
 interface AuthValue {
   participant: Participant | null
@@ -23,7 +23,7 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<Participant>
   /** Confirma el correo con el token del enlace y deja la sesión iniciada. */
   confirmEmail: (token: string) => Promise<Participant>
-  register: (credentials: Credentials) => Promise<{ email: string }>
+  register: (credentials: Credentials) => Promise<PendingRegistration>
   logout: () => void
   /** true: la bienvenida no vuelve a aparecer sola. false: reactivarla. */
   marcarOnboardingVisto: (seen: boolean) => Promise<void>

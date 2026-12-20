@@ -35,6 +35,7 @@ model Account {
   emailConfirmedAt           DateTime?
   emailConfirmationTokenHash String?   @unique
   emailConfirmationExpiresAt DateTime?
+  registrationExpiresAt      DateTime?
 
   tokenVersion      Int       @default(0)
   onboardingVistoAt DateTime?

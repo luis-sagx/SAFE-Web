@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Registration from './Registro'
+import { ApiError } from '../lib/api'
 
 const { useAuthMock, navigateMock } = vi.hoisted(() => ({
   useAuthMock: vi.fn(),
@@ -17,11 +18,11 @@ vi.mock('react-router', async () => {
   return { ...actual, useNavigate: () => navigateMock }
 })
 
-function fillValidForm() {
+function fillValidForm(email = 'ana@espe.edu.ec') {
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana' } })
   fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Pérez' } })
   fireEvent.change(screen.getByLabelText('Cédula'), { target: { value: '1710034065' } })
-  fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@espe.edu.ec' } })
+  fireEvent.change(screen.getByLabelText('Correo'), { target: { value: email } })
   fireEvent.change(screen.getByLabelText('Contraseña'), {
     target: { value: 'ClaveSegura123!' },
   })
@@ -34,7 +35,8 @@ describe('Registro', () => {
   })
 
   it('tras registrarse, navega a /revisa-tu-correo con el correo en el state', async () => {
-    const register = vi.fn().mockResolvedValue({ email: 'ana@espe.edu.ec' })
+    const email = 'ana@miempresa.com'
+    const register = vi.fn().mockResolvedValue({ email, emailSent: false })
     useAuthMock.mockReturnValue({
       isAuthenticated: false,
       loading: false,
@@ -47,20 +49,35 @@ describe('Registro', () => {
       </BrowserRouter>,
     )
 
-    fillValidForm()
+    fillValidForm(email)
     fireEvent.blur(screen.getByLabelText('Correo'))
-    expect(screen.queryByText('Usa tu correo institucional @espe.edu.ec.')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
 
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ email }))
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith('/revisa-tu-correo', {
-        state: { email: 'ana@espe.edu.ec' },
+        state: { email, emailSent: false },
       }),
     )
   })
 
-  it('rechaza un correo que no pertenece al dominio institucional', () => {
-    const register = vi.fn()
+  it('ofrece corregir el correo cuando el registro devuelve un duplicado', async () => {
+    const register = vi.fn().mockRejectedValue(new ApiError('Ya existe un registro.', 409))
+    useAuthMock.mockReturnValue({ isAuthenticated: false, loading: false, register })
+
+    render(<BrowserRouter><Registration /></BrowserRouter>)
+    fillValidForm()
+    fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
+
+    const link = await screen.findByRole('link', { name: /cambiar el correo de un registro pendiente/i })
+    expect(link.getAttribute('href')).toBe('/revisa-tu-correo?cambiar=1')
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
+  it('muestra el rechazo del servidor para un correo temporal', async () => {
+    const email = 'ana@mailinator.com'
+    const message = 'Este correo es temporal. Usa un correo personal, laboral o institucional.'
+    const register = vi.fn().mockRejectedValue(new Error(message))
     useAuthMock.mockReturnValue({
       isAuthenticated: false,
       loading: false,
@@ -73,14 +90,12 @@ describe('Registro', () => {
       </BrowserRouter>,
     )
 
-    fillValidForm()
-    fireEvent.change(screen.getByLabelText('Correo'), {
-      target: { value: 'ana@gmail.com' },
-    })
+    fillValidForm(email)
     fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
 
-    expect(screen.getByText('Usa tu correo institucional @espe.edu.ec.')).toBeDefined()
-    expect(register).not.toHaveBeenCalled()
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ email }))
+    expect(await screen.findByText(message)).toBeDefined()
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 
   it('rechaza un correo con formato inválido', () => {
