@@ -91,4 +91,37 @@ describe('RevisaTuCorreo', () => {
     fireEvent.click(screen.getByRole('button', { name: /reenviar/i }))
     await waitFor(() => expect(resendConfirmation).toHaveBeenCalledWith(newEmail))
   })
+
+  it.each([
+    ['', '', '', /cédula ecuatoriana válida/i],
+    ['1710034065', '', '', /contraseña que usaste/i],
+    ['1710034065', 'ClaveSegura123!', 'no-es-un-correo', /formato válido/i],
+  ])('valida los datos antes de cambiar el correo', (cedula, password, email, message) => {
+    const changePendingEmail = vi.spyOn(api, 'changePendingEmail').mockResolvedValue({ email: 'nuevo@correo.com', emailSent: true })
+    renderWithState(undefined, undefined, '?cambiar=1')
+
+    fireEvent.change(screen.getByLabelText('Cédula'), { target: { value: cedula } })
+    fireEvent.change(screen.getByLabelText('Contraseña de registro'), { target: { value: password } })
+    fireEvent.change(screen.getByLabelText('Correo nuevo'), { target: { value: email } })
+    fireEvent.click(screen.getByRole('button', { name: /guardar correo nuevo/i }))
+
+    expect(screen.getByRole('alert').textContent).toMatch(message)
+    expect(changePendingEmail).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [new api.ApiError('La cuenta pendiente no es válida.', 401), 'La cuenta pendiente no es válida.'],
+    [new Error('sin red'), 'No se pudo conectar con el servidor.'],
+  ])('muestra el error al corregir el correo y limpia la contraseña', async (failure, message) => {
+    vi.spyOn(api, 'changePendingEmail').mockRejectedValue(failure)
+    renderWithState(undefined, undefined, '?cambiar=1')
+
+    fireEvent.change(screen.getByLabelText('Cédula'), { target: { value: '1710034065' } })
+    fireEvent.change(screen.getByLabelText('Contraseña de registro'), { target: { value: 'ClaveSegura123!' } })
+    fireEvent.change(screen.getByLabelText('Correo nuevo'), { target: { value: 'nuevo@correo.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /guardar correo nuevo/i }))
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(message))
+    expect(screen.getByLabelText('Contraseña de registro')).toHaveProperty('value', '')
+  })
 })

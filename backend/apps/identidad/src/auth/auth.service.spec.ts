@@ -249,6 +249,22 @@ describe('AuthService.register', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('rechaza si una reserva aparece durante la transacción y no se pudo borrar', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'reserva-reciente' }]);
+    const deleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const create = jest.fn();
+    const auth = service({ findMany, deleteMany, create });
+
+    await expect(auth.register(registrationDto())).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(deleteMany).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('rechaza un correo o cédula ya registrados con el mismo mensaje', async () => {
     const auth = service({
       findMany: () =>
@@ -397,6 +413,80 @@ describe('AuthService.changePendingEmail', () => {
       'Ana',
       expect.stringContaining('/confirmar-correo?token='),
     );
+  });
+
+  it('rechaza si la cuenta deja de coincidir antes de actualizarla', async () => {
+    const passwordHash = await hash(dto.password, 4);
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce(
+        participantRow({
+          emailConfirmedAt: null,
+          emailConfirmationTokenHash: 'anterior',
+          registrationExpiresAt: new Date(Date.now() + 60_000),
+          passwordHash,
+        }),
+      )
+      .mockResolvedValueOnce(null);
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const auth = service({ findFirst, updateMany });
+
+    await expect(auth.changePendingEmail(dto)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['P2025', UnauthorizedException],
+    ['P2002', ConflictException],
+  ])('traduce el error concurrente %s', async (code, exception) => {
+    const passwordHash = await hash(dto.password, 4);
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce(
+        participantRow({
+          emailConfirmedAt: null,
+          emailConfirmationTokenHash: 'anterior',
+          registrationExpiresAt: new Date(Date.now() + 60_000),
+          passwordHash,
+        }),
+      )
+      .mockResolvedValueOnce(null);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const failure = Object.assign(new Error('race'), { code });
+    const auth = service({
+      findFirst,
+      updateMany,
+      accountProfile: { update: () => Promise.reject(failure) },
+    });
+
+    await expect(auth.changePendingEmail(dto)).rejects.toBeInstanceOf(
+      exception,
+    );
+  });
+
+  it('propaga los errores inesperados de la transacción', async () => {
+    const passwordHash = await hash(dto.password, 4);
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce(
+        participantRow({
+          emailConfirmedAt: null,
+          emailConfirmationTokenHash: 'anterior',
+          registrationExpiresAt: new Date(Date.now() + 60_000),
+          passwordHash,
+        }),
+      )
+      .mockResolvedValueOnce(null);
+    const failure = new Error('base de datos no disponible');
+    const auth = service({
+      findFirst,
+      updateMany: () => Promise.resolve({ count: 1 }),
+      accountProfile: { update: () => Promise.reject(failure) },
+    });
+
+    await expect(auth.changePendingEmail(dto)).rejects.toBe(failure);
   });
 });
 
@@ -808,6 +898,33 @@ describe('AuthService.forgotPassword', () => {
 
     expect(sendPasswordReset).not.toHaveBeenCalled();
   });
+
+  it('ignora si la cuenta desapareció antes de guardar el token y propaga otros errores', async () => {
+    const participant = participantRow();
+    const sendPasswordReset = jest.fn();
+    const missing = service(
+      {
+        findMany: () => Promise.resolve([participant]),
+        update: () =>
+          Promise.reject(
+            Object.assign(new Error('missing'), { code: 'P2025' }),
+          ),
+      },
+      jwtFake(),
+      fakeMail({ sendPasswordReset }),
+    );
+    await expect(
+      missing.forgotPassword('ana@correo.com'),
+    ).resolves.toBeUndefined();
+    expect(sendPasswordReset).not.toHaveBeenCalled();
+
+    const failure = new Error('fallo inesperado');
+    const broken = service({
+      findMany: () => Promise.resolve([participant]),
+      update: () => Promise.reject(failure),
+    });
+    await expect(broken.forgotPassword('ana@correo.com')).rejects.toBe(failure);
+  });
 });
 
 describe('AuthService.resetPassword', () => {
@@ -857,6 +974,32 @@ describe('AuthService.resetPassword', () => {
     expect(updateData?.tokenVersion).toEqual({ increment: 1 });
     expect(updateData?.passwordHash).toEqual(expect.any(String));
     expect(updateData?.passwordHash).not.toBe('ClaveNueva123!');
+  });
+
+  it('traduce a 401 si el token desaparece al guardar y propaga otros errores', async () => {
+    const findFirst = () =>
+      Promise.resolve(
+        participantRow({
+          passwordResetExpiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
+    const missing = service({
+      findFirst,
+      update: () =>
+        Promise.reject(Object.assign(new Error('missing'), { code: 'P2025' })),
+    });
+    await expect(
+      missing.resetPassword('token-cualquiera', 'ClaveNueva123!'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    const failure = new Error('fallo inesperado');
+    const broken = service({
+      findFirst,
+      update: () => Promise.reject(failure),
+    });
+    await expect(
+      broken.resetPassword('token-cualquiera', 'ClaveNueva123!'),
+    ).rejects.toBe(failure);
   });
 });
 
@@ -943,6 +1086,35 @@ describe('AuthService.resendConfirmation', () => {
     await auth.resendConfirmation('ana@correo.com');
 
     expect(sendEmailConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('ignora si la cuenta desapareció durante el reenvío y propaga otros errores', async () => {
+    const participant = participantRow({ emailConfirmedAt: null });
+    const sendEmailConfirmation = jest.fn();
+    const missing = service(
+      {
+        findMany: () => Promise.resolve([participant]),
+        update: () =>
+          Promise.reject(
+            Object.assign(new Error('missing'), { code: 'P2025' }),
+          ),
+      },
+      jwtFake(),
+      fakeMail({ sendEmailConfirmation }),
+    );
+    await expect(
+      missing.resendConfirmation('ana@correo.com'),
+    ).resolves.toBeUndefined();
+    expect(sendEmailConfirmation).not.toHaveBeenCalled();
+
+    const failure = new Error('fallo inesperado');
+    const broken = service({
+      findMany: () => Promise.resolve([participant]),
+      update: () => Promise.reject(failure),
+    });
+    await expect(broken.resendConfirmation('ana@correo.com')).rejects.toBe(
+      failure,
+    );
   });
 
   it('con una cuenta real sin confirmar, guarda un token nuevo y reenvía', async () => {

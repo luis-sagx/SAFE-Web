@@ -68,6 +68,65 @@ describe('AuthController.register', () => {
   });
 });
 
+describe('AuthController.changePendingEmail', () => {
+  it('delega en el servicio con el dto completo', async () => {
+    const dto = {
+      cedula: '1710034065',
+      password: 'ClaveSegura123!',
+      newEmail: 'ana@nueva.com',
+    };
+    const changePendingEmail = jest.fn().mockResolvedValue({
+      email: dto.newEmail,
+      emailSent: true,
+    });
+    const controller = new AuthController({
+      changePendingEmail,
+    } as unknown as AuthService);
+
+    await expect(controller.changePendingEmail(dto)).resolves.toEqual({
+      email: dto.newEmail,
+      emailSent: true,
+    });
+    expect(changePendingEmail).toHaveBeenCalledWith(dto);
+  });
+
+  it('limita por cédula normalizada y usa la IP si el valor no es válido', () => {
+    type TrackerRequest = { body?: unknown; ip?: string };
+    type PendingEmailTracker = (this: void, request: TrackerRequest) => string;
+    const descriptor = Object.getOwnPropertyDescriptor(
+      AuthController.prototype,
+      'changePendingEmail',
+    );
+    const handler: unknown = descriptor?.value as unknown;
+    if (typeof handler !== 'function') {
+      throw new Error('No se encontró el handler para cambiar el correo.');
+    }
+    const trackerMetadata: unknown = Reflect.getMetadata(
+      'THROTTLER:TRACKERdefault',
+      handler,
+    ) as unknown;
+    if (typeof trackerMetadata !== 'function') {
+      throw new Error('No se encontró el tracker del límite por cédula.');
+    }
+    const typedTracker = trackerMetadata as PendingEmailTracker;
+    const tracker: PendingEmailTracker = (request) => typedTracker(request);
+
+    expect(tracker({ body: { cedula: '1710 034-065' }, ip: '10.0.0.1' })).toBe(
+      tracker({ body: { cedula: '1710034065' }, ip: '10.0.0.2' }),
+    );
+    expect(
+      tracker({ body: { cedula: '1710034065' }, ip: '10.0.0.1' }),
+    ).not.toContain('1710034065');
+    expect(tracker({ body: { cedula: '123' }, ip: '10.0.0.1' })).toBe(
+      'ip:10.0.0.1',
+    );
+    expect(tracker({ body: { cedula: 1710034065 }, ip: '10.0.0.2' })).toBe(
+      'ip:10.0.0.2',
+    );
+    expect(tracker({ ip: '10.0.0.3' })).toBe('ip:10.0.0.3');
+  });
+});
+
 describe('AuthController.login', () => {
   it('pone la cookie del refresh token y devuelve solo el access token y el participante', async () => {
     const service = {
