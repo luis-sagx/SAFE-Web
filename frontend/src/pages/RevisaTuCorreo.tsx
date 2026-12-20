@@ -1,30 +1,134 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Campo'
-import { ApiError, resendConfirmation } from '../lib/api'
+import {
+  ApiError,
+  changePendingEmail,
+  resendConfirmation,
+  type PendingRegistration,
+} from '../lib/api'
+import { isEcuadorianId, normalizeEcuadorianId } from '../lib/cedula'
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface LocationState {
   email?: string
+  emailSent?: boolean
+}
+
+function PendingEmailForm({ onSuccess, saving, onSaving }: {
+  onSuccess: (result: PendingRegistration) => void
+  saving: boolean
+  onSaving: (saving: boolean) => void
+}) {
+  const [ecuadorianId, setEcuadorianId] = useState('')
+  const [password, setPassword] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [error, setError] = useState('')
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (saving) return
+    setError('')
+
+    const cedula = normalizeEcuadorianId(ecuadorianId)
+    if (!isEcuadorianId(cedula)) {
+      setError('Ingresa una cédula ecuatoriana válida.')
+      return
+    }
+    if (!password) {
+      setError('Ingresa la contraseña que usaste al registrarte.')
+      return
+    }
+    if (!EMAIL_FORMAT.test(newEmail.trim())) {
+      setError('El correo nuevo no tiene un formato válido.')
+      return
+    }
+
+    onSaving(true)
+    try {
+      onSuccess(await changePendingEmail({ cedula, password, newEmail: newEmail.trim() }))
+    } catch (changeError) {
+      setError(
+        changeError instanceof ApiError
+          ? changeError.message
+          : 'No se pudo conectar con el servidor.',
+      )
+    } finally {
+      setPassword('')
+      onSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-4 space-y-4" noValidate>
+      <p className="text-sm text-body">
+        Usa la cédula y la contraseña que ingresaste al crear la cuenta.
+      </p>
+      <Field
+        id="pending-cedula"
+        label="Cédula"
+        value={ecuadorianId}
+        onChange={setEcuadorianId}
+        inputMode="numeric"
+        maxLength={10}
+      />
+      <Field
+        id="pending-password"
+        label="Contraseña de registro"
+        type="password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="current-password"
+        maxLength={128}
+      />
+      <Field
+        id="pending-email"
+        label="Correo nuevo"
+        type="email"
+        value={newEmail}
+        onChange={setNewEmail}
+        autoComplete="email"
+        maxLength={120}
+      />
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <button
+        type="submit"
+        disabled={saving}
+        className="h-11 w-full rounded-md bg-primary text-sm font-medium text-on-primary transition hover:bg-primary-active disabled:opacity-60"
+      >
+        {saving ? 'Guardando…' : 'Guardar correo nuevo'}
+      </button>
+    </form>
+  )
 }
 
 function RevisaTuCorreo() {
   const location = useLocation()
-  const email = (location.state as LocationState | null)?.email
+  const navigate = useNavigate()
+  const { email, emailSent } = (location.state as LocationState | null) ?? {}
+  const [changingEmail, setChangingEmail] = useState(
+    () => new URLSearchParams(location.search).get('cambiar') === '1',
+  )
+  const [savingEmail, setSavingEmail] = useState(false)
 
   const [sending, setSending] = useState(false)
   const [resent, setResent] = useState(false)
   const [error, setError] = useState('')
 
-  // Sin `state.email` (recarga de página, entrada directa a la URL, o el
-  // enlace "Pedir un enlace nuevo" de ConfirmarCorreo, que navega aquí sin
-  // pasar state): sin esto no había ninguna forma de reenviar, y una cuenta
-  // con el link vencido o cuyo correo nunca llegó quedaba bloqueada para
-  // siempre (no se puede reregistrar, da 409 por cédula/correo duplicados).
+  // El enlace vencido también lleva aquí sin conocer el correo de la cuenta.
   const [manualEmail, setManualEmail] = useState('')
   const [manualError, setManualError] = useState('')
+
+  function handleEmailChanged(result: PendingRegistration) {
+    setChangingEmail(false)
+    setResent(false)
+    setError('')
+    setManualError('')
+    setManualEmail('')
+    void navigate('/revisa-tu-correo', { replace: true, state: result })
+  }
 
   async function handleResend() {
     if (!email) return
@@ -79,26 +183,44 @@ function RevisaTuCorreo() {
       titulo="Revisa tu correo"
       subtitulo={
         email
-          ? `Te mandamos un enlace de confirmación a ${email}.`
-          : 'Te mandamos un enlace de confirmación a tu correo.'
+          ? `Correo del registro: ${email}.`
+          : 'Confirma el correo que usaste para crear tu cuenta.'
       }
       pie={
-        <p className="mt-6 text-base text-body">
-          <Link to="/login" className="font-medium text-link underline">
-            Ya confirmé, ir a iniciar sesión
-          </Link>
-        </p>
+        <div className="mt-6 space-y-2 text-base text-body">
+          <p>
+            <Link to="/login" className="font-medium text-link underline">
+              Ya confirmé, ir a iniciar sesión
+            </Link>
+          </p>
+          {(!email || changingEmail) && (
+            <p>
+              Si tu registro venció, puedes{' '}
+              <Link to="/registro" className="font-medium text-link underline">
+                volver a registrarte
+              </Link>.
+            </p>
+          )}
+        </div>
       }
     >
-      <p className="mt-6 text-base text-body">
-        Haz clic en el enlace del correo para poder iniciar sesión. El enlace
-        vence en 24 horas.
-      </p>
+      {emailSent === false && !resent ? (
+        <p role="alert" className="mt-6 text-base text-danger">
+          No pudimos solicitar el envío. Puedes pedir otro enlace o cambiar el correo.
+        </p>
+      ) : (
+        <p className="mt-6 text-base text-body">
+          {emailSent === true && 'Solicitamos el envío de un enlace de confirmación. '}
+          Cuando lo recibas, ábrelo para iniciar sesión. El enlace es válido hasta por 24 horas.
+        </p>
+      )}
 
-      {email && (
+      {!changingEmail && email && (
         <div className="mt-6">
           {resent ? (
-            <p className="text-sm text-success-ink">Te lo volvimos a mandar.</p>
+            <p role="status" className="text-sm text-body">
+              Si tu cuenta sigue pendiente, puedes recibir un nuevo enlace. Revisa tu bandeja y el correo no deseado.
+            </p>
           ) : (
             <button
               type="button"
@@ -117,12 +239,11 @@ function RevisaTuCorreo() {
         </div>
       )}
 
-      {!email && (
+      {!changingEmail && !email && (
         <div className="mt-6">
           {resent ? (
-            <p className="text-sm text-success-ink">
-              Si ese correo tiene una cuenta pendiente de confirmar, te
-              mandamos un enlace nuevo.
+            <p role="status" className="text-sm text-body">
+              Si ese correo tiene una cuenta pendiente de confirmar, puedes recibir un nuevo enlace. Revisa tu bandeja y el correo no deseado.
             </p>
           ) : (
             <form onSubmit={handleManualSubmit} className="space-y-4" noValidate>
@@ -154,6 +275,24 @@ function RevisaTuCorreo() {
           )}
         </div>
       )}
+      <div className="mt-6">
+        <button
+          type="button"
+          onClick={() => setChangingEmail((open) => !open)}
+          aria-expanded={changingEmail}
+          disabled={sending || savingEmail}
+          className="text-sm font-medium text-link underline disabled:opacity-60"
+        >
+          {changingEmail ? 'Volver a las opciones de confirmación' : 'Cambiar correo'}
+        </button>
+        {changingEmail && (
+          <PendingEmailForm
+            onSuccess={handleEmailChanged}
+            saving={savingEmail}
+            onSaving={setSavingEmail}
+          />
+        )}
+      </div>
     </AuthLayout>
   )
 }

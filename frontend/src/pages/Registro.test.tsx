@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Registration from './Registro'
+import { ApiError } from '../lib/api'
 
 const { useAuthMock, navigateMock } = vi.hoisted(() => ({
   useAuthMock: vi.fn(),
@@ -35,7 +36,7 @@ describe('Registro', () => {
 
   it('tras registrarse, navega a /revisa-tu-correo con el correo en el state', async () => {
     const email = 'ana@miempresa.com'
-    const register = vi.fn().mockResolvedValue({ email })
+    const register = vi.fn().mockResolvedValue({ email, emailSent: false })
     useAuthMock.mockReturnValue({
       isAuthenticated: false,
       loading: false,
@@ -55,9 +56,22 @@ describe('Registro', () => {
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ email }))
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith('/revisa-tu-correo', {
-        state: { email },
+        state: { email, emailSent: false },
       }),
     )
+  })
+
+  it('ofrece corregir el correo cuando el registro devuelve un duplicado', async () => {
+    const register = vi.fn().mockRejectedValue(new ApiError('Ya existe un registro.', 409))
+    useAuthMock.mockReturnValue({ isAuthenticated: false, loading: false, register })
+
+    render(<BrowserRouter><Registration /></BrowserRouter>)
+    fillValidForm()
+    fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
+
+    const link = await screen.findByRole('link', { name: /cambiar el correo de un registro pendiente/i })
+    expect(link.getAttribute('href')).toBe('/revisa-tu-correo?cambiar=1')
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 
   it('muestra el rechazo del servidor para un correo temporal', async () => {

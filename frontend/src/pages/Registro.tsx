@@ -5,6 +5,7 @@ import AuthLayout from "../components/AuthLayout";
 import Field from "../components/Campo";
 import LoadingScreen from "../components/PantallaCarga";
 import { useAuth } from "../context/AuthContext";
+import { ApiError } from "../lib/api";
 import { isEcuadorianId, normalizeEcuadorianId } from "../lib/cedula";
 import { PASSWORD_POLICY } from "../lib/passwordPolicy";
 
@@ -19,6 +20,7 @@ function Registration() {
   const [password, setPassword] = useState("");
   const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [error, setError] = useState("");
+  const [registrationConflict, setRegistrationConflict] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
@@ -127,6 +129,7 @@ function Registration() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    setRegistrationConflict(false);
 
     // El backend valida igual; esto solo evita un viaje al servidor. El aviso
     // sale debajo del campo, no en el mensaje general junto al botón.
@@ -174,16 +177,17 @@ function Registration() {
     setSubmitting(true);
 
     try {
-      const { email: confirmedEmail } = await register({
+      const { email: pendingEmail, emailSent } = await register({
         nombre: name,
         apellido: lastName,
         email,
         cedula: normalizedEcuadorianId,
         password,
       });
-      void navigate("/revisa-tu-correo", { state: { email: confirmedEmail } });
+      void navigate("/revisa-tu-correo", { state: { email: pendingEmail, emailSent } });
     } catch (submitError) {
       setError((submitError as Error).message);
+      setRegistrationConflict(submitError instanceof ApiError && submitError.status === 409);
     } finally {
       setSubmitting(false);
     }
@@ -356,6 +360,12 @@ function Registration() {
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
+        )}
+
+        {registrationConflict && (
+          <Link to="/revisa-tu-correo?cambiar=1" className="text-sm font-medium text-link underline">
+            Cambiar el correo de un registro pendiente
+          </Link>
         )}
 
         <button

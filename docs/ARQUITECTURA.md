@@ -340,7 +340,8 @@ a `identidad`, `/api/runs/*` a `entrenamiento`.
 | Método | Ruta | Servicio | Auth | Qué hace |
 |---|---|---|---|---|
 | `GET` | `/api/health` | ambos | — | Health check (Docker y CI). Nginx expone el de `identidad`. |
-| `POST` | `/api/auth/register` | identidad | — | `{ nombre, apellido, email, cedula, password }` → `{ email }`. Envía el enlace de confirmación. Máx. 5/min por correo. |
+| `POST` | `/api/auth/register` | identidad | — | `{ nombre, apellido, email, cedula, password }` → `{ email, emailSent }`. Crea un registro pendiente e intenta solicitar el envío del enlace. Máx. 5/min por correo. |
+| `POST` | `/api/auth/change-pending-email` | identidad | Cédula y contraseña de registro | `{ cedula, password, newEmail }` → `{ email, emailSent }`. Cambia el correo pendiente e invalida el enlace anterior. |
 | `POST` | `/api/auth/confirm-email` | identidad | token del enlace | `{ token }` → `{ accessToken, participant }` + cookie con el refresh token. |
 | `POST` | `/api/auth/login` | identidad | — | `{ email, password }` → `{ accessToken, participant }` + cookie con el refresh token. Máx. 5 intentos/min por correo. |
 | `POST` | `/api/auth/refresh` | identidad | cookie `mic-refresh-token` | Sin body: lee el refresh token de la cookie httpOnly. → nuevo `{ accessToken, participant }` + cookie rotada. Relee la cuenta de la base (rechaza si está desactivada). Máx. 20/min por sesión (hash de la cookie). |
@@ -376,7 +377,19 @@ dominios propios. Identidad rechaza dominios temporales conocidos y sus
 subdominios antes de enviar el enlace de confirmación. La validación usa
 [una copia local](../backend/apps/identidad/src/auth/disposable-email-domains.json)
 de la lista CC0 de [disposable-email-domains, revisión del 15 de diciembre de 2026](https://github.com/disposable-email-domains/disposable-email-domains/blob/c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4/disposable_email_blocklist.conf).
+El backend bloquea además `hiding-post.com` de AdGuard Temp Mail en una lista local separada de la copia externa.
 Las altas administrativas de Tester siguen exigiendo `@espe.edu.ec`.
+
+La pantalla «Revisa tu correo» permite corregir la dirección de una cuenta
+pendiente usando la cédula y contraseña de registro. El enlace anterior deja
+de servir y el nuevo vence dentro de 24 horas, o al vencer la reserva si el
+plazo restante es menor. `emailSent` confirma que el proveedor aceptó la
+solicitud de envío. La persona confirma el acceso al buzón al abrir el enlace.
+Los registros nuevos reservan la cédula y el correo por siete días. Corregir
+la dirección o pedir otro enlace conserva el vencimiento de la reserva. Un
+registro nuevo puede reclamar datos de una reserva vencida. Las cuentas
+confirmadas conservan su flujo y las pendientes históricas sin vencimiento
+pueden corregir su correo sin quedar sujetas a la limpieza automática.
 
 Para actualizar la copia, descarga `disposable_email_blocklist.conf` de una
 revisión específica de la misma fuente y conviértela a un arreglo JSON con un
