@@ -58,24 +58,16 @@ function Registration() {
       ? `${lastName.length}/${NAME_MAX}`
       : undefined;
 
-  // El backend es la autoridad; repetir el dominio aquí permite avisar antes
-  // del envío y evita que la persona descubra el requisito por una respuesta del servidor.
   const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const emailFormatIsValid = EMAIL_FORMAT.test(email);
-  const emailHasAllowedDomain = email.trim().toLowerCase().endsWith("@espe.edu.ec");
-  const emailError = emailTouched && email.length > 0
-    ? !emailFormatIsValid
+  const emailFormatIsValid = EMAIL_FORMAT.test(email.trim());
+  const emailError =
+    emailTouched && email.length > 0 && !emailFormatIsValid
       ? "El correo no tiene un formato válido."
-      : !emailHasAllowedDomain
-        ? "Usa tu correo institucional @espe.edu.ec."
-        : undefined
-    : undefined;
+      : undefined;
 
   // Misma política que `register.dto.ts`: 8 caracteres, una mayúscula, un
-  // número y un carácter especial. Repetida aquí a propósito,a diferencia
-  // del dominio del correo, esta regla sí necesita reflejarse en el cliente
-  // para el indicador de fortaleza en vivo, que no tiene ningún equivalente
-  // en el servidor al que consultarle mientras se escribe.
+  // número y un carácter especial. Se repite para el indicador de fortaleza
+  // mientras la persona escribe.
   const invalidPassword =
     passwordTouched && password.length > 0 && !PASSWORD_POLICY.test(password);
 
@@ -159,12 +151,6 @@ function Registration() {
     }
 
     if (!emailFormatIsValid) {
-      setEmailTouched(true);
-      document.getElementById("email")?.focus();
-      return;
-    }
-
-    if (!emailHasAllowedDomain) {
       setEmailTouched(true);
       document.getElementById("email")?.focus();
       return;
@@ -274,7 +260,7 @@ function Registration() {
           onChange={setEmail}
           onBlur={() => setEmailTouched(true)}
           autoComplete="email"
-          placeholder="nombre@espe.edu.ec"
+          placeholder="tu@correo.com"
           maxLength={120}
           error={emailError}
         />

@@ -371,6 +371,27 @@ a `identidad`, `/api/runs/*` a `entrenamiento`.
 | `PATCH` | `/api/admin/certificados/:id/revocar` | identidad | JWT + rol `ADMIN` (supervisor) | Marca `revocadoAt`. Sin revocación automática por bajar de umbral (§11). |
 | `PATCH` | `/api/admin/certificados/:id/restaurar` | identidad | JWT + rol `ADMIN` (supervisor) | Limpia `revocadoAt` y devuelve 204 incluso si ya estaba vigente. Devuelve 404 si no existe. Conserva la emisión y la constancia de envío. |
 
+El registro público acepta direcciones de correo con formato válido, incluidos
+dominios propios. Identidad rechaza dominios temporales conocidos y sus
+subdominios antes de enviar el enlace de confirmación. La validación usa
+[una copia local](../backend/apps/identidad/src/auth/disposable-email-domains.json)
+de la lista CC0 de [disposable-email-domains, revisión del 15 de diciembre de 2026](https://github.com/disposable-email-domains/disposable-email-domains/blob/c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4/disposable_email_blocklist.conf).
+Las altas administrativas de Tester siguen exigiendo `@espe.edu.ec`.
+
+Para actualizar la copia, descarga `disposable_email_blocklist.conf` de una
+revisión específica de la misma fuente y conviértela a un arreglo JSON con un
+dominio por línea. Desde la raíz del repositorio, con el archivo descargado en
+el directorio actual:
+
+```bash
+node -e 'const fs = require("node:fs"); const domains = fs.readFileSync(process.argv[1], "utf8").trim().split(/\r?\n/); fs.writeFileSync(process.argv[2], JSON.stringify(domains, null, 2) + "\n")' \
+  disposable_email_blocklist.conf backend/apps/identidad/src/auth/disposable-email-domains.json
+```
+
+Actualiza la fecha y el enlace a la revisión en esta sección. Revisa las altas
+y bajas de dominios antes de integrar el cambio y ejecuta las pruebas de
+`RegisterDto` desde `backend/`.
+
 ### 5.1 Contrato del token
 
 Tres tokens ES256 (ECDSA P-256) con **dos pares de claves**:
