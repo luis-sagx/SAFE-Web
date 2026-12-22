@@ -104,7 +104,7 @@
 - [x] Agregar `createdAt` a los campos y mapeo de vistas administrativas de cuenta.
 - [x] Mostrar y ordenar la fecha en Participantes con el formato de fecha ya usado por el panel.
 - [x] Ejecutar `pnpm lint:ci` y `pnpm build` en `backend/`, y `pnpm typecheck`, `pnpm lint` y `pnpm build` en `frontend/`.
-- [ ] Commit en la misma rama con mensaje Conventional Commits en español.
+- [x] Commit `a1c7db6` (`feat(admin): mostrar fecha de alta de participantes`) en la misma rama.
 
 Verificación observada: backend `pnpm lint:ci` y `pnpm build` pasaron; frontend
 `pnpm typecheck`, `pnpm lint` y `pnpm build` pasaron. Lint frontend mostró
