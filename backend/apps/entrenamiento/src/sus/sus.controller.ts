@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import {
   AdminGuard,
   CurrentParticipant,
@@ -7,6 +7,7 @@ import {
   type JwtPayload,
 } from '@comun';
 import { CreateSusResponseDto } from './create-sus-response.dto';
+import { DateRangeQueryDto } from '../common/date-range-query.dto';
 import { SusService } from './sus.service';
 
 @Controller('sus')
@@ -31,7 +32,7 @@ export class SusController {
 
   @Get('results')
   @UseGuards(AdminGuard)
-  results() {
-    return this.sus.results();
+  results(@Query() query: DateRangeQueryDto) {
+    return this.sus.results(query);
   }
 }
