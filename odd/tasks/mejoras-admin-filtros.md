@@ -1,10 +1,10 @@
 # Mejoras de administración: filtros, conteos y orden
 
-Objetivo: compactar el panel de administración, ordenar Participantes por campos seguros y filtrar Evaluaciones, Encuesta SUS y Resultados por rangos de fecha en español y hora de Ecuador, sin cambiar la base de datos.
+Objetivo: compactar el panel de administración, ordenar Participantes por campos seguros y filtrar Evaluaciones, Encuesta SUS y Resultados por rangos de fecha en español y hora de Ecuador. Mostrar `createdAt` en Participantes con fecha de calendario, sin cambiar la base de datos.
 
-Problema y razón: la navegación y los controles consumen espacio vertical, las notas de Evaluaciones/SUS y sus botones son grandes, y faltan filtros temporales y conteos visibles. La fecha de alta de Participantes no se expone porque su orden correlaciona identidad y seudónimo.
+Problema y razón: la navegación y los controles consumen espacio vertical, las notas de Evaluaciones/SUS y sus botones son grandes, y faltan filtros temporales y conteos visibles. El usuario autorizó agregar la fecha de alta en Participantes el 2026-12-22.
 
-Alcance autorizado: cambios en frontend y en el API del servicio entrenamiento para seleccionar por fecha y devolver conteos. No alterar esquemas, datos, migraciones ni datos de identidad.
+Alcance autorizado: cambios en frontend y en los APIs de entrenamiento e identidad para las mejoras de la tabla y sus filtros. El usuario autorizó el 2026-12-22 mostrar `Account.createdAt` en la tabla de participantes con día, mes y año. No alterar esquemas, datos ni migraciones.
 
 Restricciones: UI y mensajes en español, identificadores nuevos en inglés, hora `America/Guayaquil`, fechas inclusivas por día, conservar `submittedAt` fuera de las respuestas de resultados, CSV filtrado según el contrato descrito en el diseño.
 
@@ -17,8 +17,9 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 ## Tareas
 
 - [x] T1 — Agregar filtros inclusivos de fecha para Evaluaciones y SUS en el backend, con límites `America/Guayaquil`, selección de pares completos en Evaluaciones y conteos seguros. Evidencia: `pnpm lint:ci` y `pnpm build` en `backend/` aprobados; contrato sin `submittedAt`; pruebas no ejecutadas ni agregadas según instrucción. Ruta delegada, trigger escritor por cuatro archivos no triviales.
-- [x] T2 — Implementar rangos compactos, contadores y exportación alineada en Evaluaciones, SUS y Resultados, incluyendo estados de rango invertido y abierto. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. Ruta delegada, trigger escritor por cinco archivos no triviales.
-- [x] T3 — Reducir separación vertical de tabs y añadir ordenamiento accesible en Participantes por nombre, correo, estado y certificado. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. La fecha de alta y el seudónimo siguen fuera de la tabla. Ruta delegada junto a T2 para conservar un escritor.
+- [x] T2 — Implementar rangos compactos, contadores y exportación alineada en Evaluaciones, SUS y Resultados, incluyendo estados de rango invertido y abierto. Reabierta el 2026-12-22 porque el grupo de fechas/exportación de Evaluaciones se envolvía hacia la izquierda; se agregó `ml-auto` para alinearlo a la derecha como SUS. Evidencia: frontend `pnpm typecheck`, `pnpm lint`, `pnpm build` aprobados; lint conserva advertencias preexistentes. Suite no ejecutada. Ruta delegada, trigger escritor por cinco archivos no triviales.
+- [x] T3 — Reducir separación vertical de tabs y añadir ordenamiento accesible en Participantes por nombre, correo, estado y certificado. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. El seudónimo sigue fuera de la tabla. Ruta delegada junto a T2 para conservar un escritor.
+- [ ] T4 — Exponer `createdAt` en las respuestas administrativas de cuenta y mostrarlo en Participantes como día, mes y año, ordenable en hora de Ecuador. Implementación lista; backend `pnpm lint:ci`/`pnpm build` y frontend `pnpm typecheck`/`pnpm lint`/`pnpm build` aprobados. Lint frontend mantiene advertencias preexistentes. Se actualizaron fixtures/expectativa existentes, sin agregar casos ni ejecutar pruebas. Pendiente commit.
 
 ## Progreso y siguiente paso
 
@@ -26,4 +27,8 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 - El espejo Engram está pendiente: `engram context` falló porque `/home/luissagnay/.engram/.instance-id.lock` requiere escritura fuera de raíces permitidas y la red del contenedor no resolvió GitHub.
 - T1 quedó registrado en `9db3d4d`. T2 y T3 quedaron registrados juntos en `666dc3f`. Typecheck/build pasaron en backend y frontend, lint pasó con advertencias existentes en frontend. No se ejecutaron suites de pruebas. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
 - Rama solicitada creada desde `espe-ciso`: `feat/admin-fecha-filtros`.
-- Siguiente paso: sincronizar Engram cuando el directorio de instancia esté disponible y entregar la rama al usuario para su PR.
+- El usuario corrigió el alcance de privacidad y autorizó mostrar la fecha de alta el 2026-12-22. Se reabrió el documento para registrar T4.
+- El usuario señaló que los controles de Evaluaciones se alinean a la izquierda al envolver. T2 se reabrió para llevar ese grupo a la derecha como en SUS.
+- T2 quedó corregida con `ml-auto`; las comprobaciones frontend pasaron. La alineación y su cierre quedan registrados en un commit aparte.
+- T4 agrega `Account.createdAt` sin tocar el esquema, renderiza y ordena la fecha en hora de Ecuador, y adapta fixtures existentes. Los checks de backend y frontend pasaron; suites no ejecutadas.
+- Siguiente paso: registrar los commits separados de T2 y T4, luego sincronizar Engram cuando el directorio de instancia esté disponible.

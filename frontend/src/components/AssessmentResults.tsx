@@ -38,7 +38,7 @@ export default function AssessmentResults() {
         <p className="max-w-3xl text-sm text-body">
           Puntajes de 0 a 21. El rango incluye a quien tenga una medición inicial o final dentro del período y conserva el par para comparar.
         </p>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="ml-auto flex flex-wrap items-end gap-2">
           <AdminDateRange
             desde={desde}
             hasta={hasta}

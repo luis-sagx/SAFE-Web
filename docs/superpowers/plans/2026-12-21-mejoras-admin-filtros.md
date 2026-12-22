@@ -15,7 +15,7 @@
 - No añadir dependencias ni modificar el esquema de base de datos.
 - UI en español, identificadores nuevos en inglés.
 - Interpretar las fechas en `America/Guayaquil`, ambos extremos inclusivos.
-- No revelar fecha de alta junto a identidades ni exponer `submittedAt` en las respuestas administrativas.
+- La fecha de alta se muestra en la tabla administrativa de cuentas por autorización expresa del usuario el 2026-12-22; el seudónimo sigue fuera de esa respuesta. No exponer `submittedAt` en las respuestas administrativas de Evaluaciones y SUS.
 - Mantener el CSV de Evaluaciones con ambos puntajes de cada participante coincidente, aunque solo una medición coincida con el rango.
 
 ## Review Focus
@@ -68,6 +68,7 @@
 - [x] In Assessments, show both phases for a matching participant and show matched measurement count. Export the same matched participant set with both phases.
 - [x] In SUS, count distinct participants and matching responses and export the visible responses.
 - [x] Keep clear-range controls, empty states, loading and error handling.
+- [x] Keep the assessment date/export group right-aligned when it wraps to a new line, matching the SUS toolbar with `ml-auto`.
 - [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
 - [x] Commit del trabajo de T2 y T3 junto en `666dc3f` (`feat(admin): filtrar y ordenar panel`). Los cambios comparten `Admin.tsx` y pasaron el conjunto de comprobaciones frontend.
 
@@ -82,9 +83,37 @@
 
 - [x] Reduce vertical gaps above the tab list and tab content.
 - [x] Add ascending/descending sort toggles on safe participant columns, with accessible labels and stable tie handling.
-- [x] Keep registration date and pseudonym absent from the participant list.
+- [x] Keep the pseudonym absent from the participant list. The creation date was later authorized by the user and is tracked in Task 4.
 - [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
 - [x] Commit del trabajo de T2 y T3 junto en `666dc3f` (`feat(admin): filtrar y ordenar panel`). Los cambios comparten `Admin.tsx` y pasaron el conjunto de comprobaciones frontend.
+
+### Task 4: Fecha de creación en Participantes
+
+**Files:**
+- Modify: `backend/apps/identidad/src/admin/admin.service.ts`
+- Modify: `backend/apps/identidad/src/admin/admin.service.spec.ts` (existing fixture and expectation only)
+- Modify: `frontend/src/lib/api.ts`
+- Modify: `frontend/src/pages/Admin.tsx`
+- Modify: `frontend/src/pages/Admin.test.tsx` (existing fixture only)
+
+**Interfaces:**
+- Consumes: `Account.createdAt` existente.
+- Produces: `AdminParticipant.createdAt` como ISO y columna «Creada el»/«Fecha de alta» mostrada como día, mes y año en `America/Guayaquil`.
+
+- [x] Agregar `createdAt` a los campos y mapeo de vistas administrativas de cuenta.
+- [x] Mostrar y ordenar la fecha en Participantes con el formato de fecha ya usado por el panel.
+- [x] Ejecutar `pnpm lint:ci` y `pnpm build` en `backend/`, y `pnpm typecheck`, `pnpm lint` y `pnpm build` en `frontend/`.
+- [ ] Commit en la misma rama con mensaje Conventional Commits en español.
+
+Verificación observada: backend `pnpm lint:ci` y `pnpm build` pasaron; frontend
+`pnpm typecheck`, `pnpm lint` y `pnpm build` pasaron. Lint frontend mostró
+advertencias preexistentes de Fast Refresh y dependencias de hooks. No se
+ejecutaron suites ni se añadieron casos; solo se completaron fixtures y una
+expectativa existentes para el campo requerido.
+
+La selección y el ordenamiento de fecha de alta son una excepción aceptada por
+el usuario el 2026-12-22; no se agrega el seudónimo a la API de identidad ni a
+la tabla de Participantes.
 
 ## Functional checks pending
 
