@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
 import { ASSESSMENT_VERSION, scoreAssessment } from './questionnaire';
 import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
+import { dateRange } from '../common/date-range';
+import type { DateRangeQueryDto } from '../common/date-range-query.dto';
 
 type DepartmentRow = { participantId: string; department: string | null };
 
@@ -103,9 +105,22 @@ export class AssessmentsService {
     return this.status(participant.sub);
   }
 
-  async results() {
+  async results(query?: DateRangeQueryDto) {
+    const range = dateRange(query);
+    const matchingAssessments = range
+      ? await this.prisma.assessment.findMany({
+          where: { version: ASSESSMENT_VERSION, submittedAt: range },
+          select: { participantId: true },
+        })
+      : undefined;
+    const participantIds = matchingAssessments
+      ? [...new Set(matchingAssessments.map((row) => row.participantId))]
+      : undefined;
     const assessments = await this.prisma.assessment.findMany({
-      where: { version: ASSESSMENT_VERSION },
+      where: {
+        version: ASSESSMENT_VERSION,
+        ...(participantIds ? { participantId: { in: participantIds } } : {}),
+      },
       include: { answerRows: true },
     });
     const participants = new Map<string, number>();
@@ -129,7 +144,7 @@ export class AssessmentsService {
             score: row.score,
           }
         : null;
-    return [...participants]
+    const rows = [...participants]
       .sort((a, b) => a[1] - b[1])
       .map(([id, seq]) => {
         const rows = byParticipant.get(id) ?? [];
@@ -146,5 +161,10 @@ export class AssessmentsService {
             pretest && posttest ? posttest.score - pretest.score : null,
         };
       });
+    return {
+      rows,
+      participantCount: rows.length,
+      measurementCount: matchingAssessments?.length ?? assessments.length,
+    };
   }
 }

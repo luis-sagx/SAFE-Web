@@ -151,13 +151,23 @@ describe('Encuesta del estudio (e2e)', () => {
       .get('/api/assessments/results')
       .set('Authorization', `Bearer ${admin}`)
       .expect(200);
-    expect(responseBody<unknown[]>(res)).toEqual([
-      expect.objectContaining({
-        pseudonym: 'P077',
-        improvement: -21,
-        baselineMissing: false,
-      }),
-    ]);
+    expect(
+      responseBody<{
+        rows: unknown[];
+        participantCount: number;
+        measurementCount: number;
+      }>(res),
+    ).toEqual({
+      rows: [
+        expect.objectContaining({
+          pseudonym: 'P077',
+          improvement: -21,
+          baselineMissing: false,
+        }),
+      ],
+      participantCount: 1,
+      measurementCount: 2,
+    });
     expect(res.text).not.toContain('assessment-one');
     expect(res.text).not.toContain('participantId');
     expect(res.text).not.toContain('submittedAt');

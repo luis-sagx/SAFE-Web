@@ -7,6 +7,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 function row(overrides: Record<string, unknown> = {}) {
   return {
     id: 'p1',
+    createdAt: new Date('2026-01-02T12:00:00.000Z'),
     nombre: 'Ana',
     apellido: 'Pérez',
     email: 'ana@ejemplo.com',
@@ -75,10 +76,10 @@ describe('AdminService.listar', () => {
 
     expect(whereReceived).toEqual({ role: { code: 'PARTICIPANT' } });
     expect(list[0]).toMatchObject({ id: 'p1', activo: true });
-    // Ni seudónimo ni fecha de alta: junto al nombre enlazarían a la persona
-    // con sus resultados.
+    // La fecha de alta está autorizada en la tabla de cuentas; el seudónimo
+    // sigue fuera de esta respuesta para no enlazar la vista con resultados.
+    expect(list[0]).toMatchObject({ createdAt: '2026-01-02T12:00:00.000Z' });
     expect(list[0]).not.toHaveProperty('seudonimo');
-    expect(list[0]).not.toHaveProperty('createdAt');
     expect(list[1]).toMatchObject({ id: 'p2', activo: false });
     // Nunca sale cédula ni hash.
     expect(JSON.stringify(list)).not.toContain('passwordHash');

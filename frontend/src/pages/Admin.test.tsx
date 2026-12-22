@@ -28,6 +28,7 @@ vi.mock('../components/AppHeader', () => ({ default: () => <header>SAFE-Web</hea
 
 const ANA: AdminParticipant = {
   id: 'a1',
+  createdAt: '2026-09-01T10:00:00.000Z',
   nombre: 'Ana',
   apellido: 'Paz',
   email: 'ana@example.com',
@@ -76,8 +77,8 @@ beforeEach(() => {
   api.fetchParticipants.mockResolvedValue([ANA])
   api.fetchTrainers.mockResolvedValue([])
   api.fetchResults.mockResolvedValue([])
-  api.fetchAssessmentResults.mockResolvedValue([])
-  api.fetchSusResults.mockResolvedValue([])
+  api.fetchAssessmentResults.mockResolvedValue({ rows: [], participantCount: 0, measurementCount: 0 })
+  api.fetchSusResults.mockResolvedValue({ rows: [], participantCount: 0, responseCount: 0 })
 })
 
 describe('Admin · participantes', () => {
@@ -209,7 +210,7 @@ describe('Admin · resultados', () => {
   it('sin corridas lo dice', async () => {
     await renderAdmin()
     await openTab('Resultados')
-    expect(screen.getByText('Todavía no hay corridas registradas.')).toBeDefined()
+    expect(screen.getByText('No hay corridas para este rango.')).toBeDefined()
   })
 
   it('un error de carga se muestra', async () => {
@@ -228,13 +229,13 @@ describe('Admin · resultados', () => {
     await renderAdmin()
     await openTab('Resultados')
 
-    expect(screen.getByText('3 corridas de 2 participantes.', { exact: false })).toBeDefined()
+    expect(screen.getByText('Participantes: 2 · Corridas: 3')).toBeDefined()
     expect(screen.getByText('1/2 correctas')).toBeDefined()
     expect(screen.getAllByText('Puntaje medio 50')).toHaveLength(2)
     expect(screen.getByText('3 min')).toBeDefined()
 
     fireEvent.change(screen.getByLabelText('Módulo'), { target: { value: 'phishing' } })
-    expect(screen.getByText('2 corridas de 2 participantes.', { exact: false })).toBeDefined()
+    expect(screen.getByText('Participantes: 2 · Corridas: 2')).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     const [filename, content] = csv.downloadCsv.mock.calls[0] as [string, string]
@@ -243,27 +244,35 @@ describe('Admin · resultados', () => {
     expect(content).not.toContain('smishing/y')
 
     fireEvent.change(screen.getByLabelText('Módulo'), { target: { value: 'vishing' } })
-    expect(screen.getByText('No hay corridas en este módulo.')).toBeDefined()
+    expect(screen.getByText('No hay corridas para este rango.')).toBeDefined()
   })
 })
 
 
 describe('Admin · evaluaciones', () => {
   it('exporta pares y pendientes sin mostrar nombres ni correos en la pestaña', async () => {
-    api.fetchAssessmentResults.mockResolvedValue([{ pseudonym: 'P007', department: null, version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }])
+    api.fetchAssessmentResults.mockResolvedValue({
+      rows: [{ pseudonym: 'P007', department: null, version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }],
+      participantCount: 1,
+      measurementCount: 1,
+    })
     await renderAdmin()
     await openTab('Evaluaciones')
     expect(screen.getByText('P007')).toBeDefined()
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar evaluaciones CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('evaluaciones'), expect.stringContaining('P007,,1,sin_medicion_inicial'))
   })
 })
 
 describe('Admin · encuesta SUS', () => {
   it('muestra respuestas y puntaje por seudónimo, y exporta la encuesta', async () => {
-    api.fetchSusResults.mockResolvedValue([{ pseudonym: 'P009', department: null, version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }])
+    api.fetchSusResults.mockResolvedValue({
+      rows: [{ pseudonym: 'P009', department: null, version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }],
+      participantCount: 1,
+      responseCount: 1,
+    })
     await renderAdmin()
     await openTab('Encuesta SUS')
     expect(screen.getByText('P009')).toBeDefined()
@@ -272,7 +281,7 @@ describe('Admin · encuesta SUS', () => {
     expect(screen.getAllByRole('cell')).toHaveLength(13)
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar encuesta SUS CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('sus'), expect.stringContaining('P009,,1,82.5'))
   })
 })

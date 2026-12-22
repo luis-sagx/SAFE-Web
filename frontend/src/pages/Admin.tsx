@@ -15,6 +15,12 @@ import {
 import AssessmentResults from "../components/AssessmentResults";
 import SusResults from "../components/SusResults";
 import AppHeader from "../components/AppHeader";
+import AdminDateRange from "../components/AdminDateRange";
+import {
+  hasInvalidDateRange,
+  isWithinEcuadorDateRange,
+  todayInEcuador,
+} from "../lib/adminDateRange";
 import ConfirmDialog, { type Confirmation } from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
 import { getScenario, SECTIONS } from "../data/catalogo";
@@ -44,6 +50,7 @@ function fullName(p: AdminParticipant): string {
 
 function date(iso: string): string {
   return new Date(iso).toLocaleDateString("es-EC", {
+    timeZone: "America/Guayaquil",
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -106,6 +113,8 @@ function Participants() {
   const [error, setError] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [sortKey, setSortKey] = useState<"nombre" | "email" | "createdAt" | "activo" | "certificado">("nombre");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const load = useCallback(() => {
     setLoading(true);
@@ -116,6 +125,49 @@ function Participants() {
   }, []);
 
   useEffect(load, [load]);
+
+  const sortedList = list.slice().sort((left, right) => {
+    let comparison = 0;
+    if (sortKey === "nombre") {
+      comparison = fullName(left).localeCompare(fullName(right), "es", { sensitivity: "base" });
+    } else if (sortKey === "email") {
+      comparison = (left.email ?? "").localeCompare(right.email ?? "", "es", { sensitivity: "base" });
+    } else if (sortKey === "createdAt") {
+      comparison = Date.parse(left.createdAt) - Date.parse(right.createdAt);
+    } else if (sortKey === "activo") {
+      comparison = Number(left.activo) - Number(right.activo);
+    } else {
+      const certificateState = (participant: AdminParticipant) =>
+        !participant.certificado ? 0 : participant.certificado.revocadoAt ? 1 : 2;
+      comparison = certificateState(left) - certificateState(right);
+    }
+    return sortDirection === "asc" ? comparison : -comparison;
+  });
+
+  function sortBy(key: typeof sortKey) {
+    if (key === sortKey) {
+      setSortDirection((direction) => direction === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(key);
+      setSortDirection("asc");
+    }
+  }
+
+  function sortHeading(label: string, key: typeof sortKey) {
+    const active = sortKey === key;
+    const directionLabel = sortDirection === "asc" ? "ascendente" : "descendente";
+    return (
+      <button
+        type="button"
+        onClick={() => sortBy(key)}
+        aria-label={`Ordenar por ${label}${active ? `, ${directionLabel}` : ""}`}
+        className="inline-flex items-center gap-1 font-semibold hover:text-ink"
+      >
+        {label}
+        <span aria-hidden="true">{active ? sortDirection === "asc" ? "↑" : "↓" : "↕"}</span>
+      </button>
+    );
+  }
 
   // Toda acción sobre un participante pasa por el modal de confirmación.
   const toggleStatus = (p: AdminParticipant) =>
@@ -225,18 +277,19 @@ function Participants() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-hairline-strong">
-          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1000px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-hairline bg-canvas-soft text-muted">
-                <th className="px-4 py-3 font-semibold">Nombre</th>
-                <th className="px-4 py-3 font-semibold">Correo</th>
-                <th className="px-4 py-3 font-semibold">Estado</th>
-                <th className="px-4 py-3 font-semibold">Certificado</th>
+                <th aria-sort={sortKey === "nombre" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Nombre", "nombre")}</th>
+                <th aria-sort={sortKey === "email" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Correo", "email")}</th>
+                <th aria-sort={sortKey === "createdAt" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Fecha de alta", "createdAt")}</th>
+                <th aria-sort={sortKey === "activo" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Estado", "activo")}</th>
+                <th aria-sort={sortKey === "certificado" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Certificado", "certificado")}</th>
                 <th className="px-4 py-3 text-right font-semibold">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {list.map((p) => (
+              {sortedList.map((p) => (
                 <tr
                   key={p.id}
                   className="border-b border-hairline last:border-0"
@@ -245,6 +298,7 @@ function Participants() {
                   <td className="px-4 py-3 text-body">
                     {p.email ?? "Sin correo"}
                   </td>
+                  <td className="px-4 py-3 text-body tabular-nums">{date(p.createdAt)}</td>
                   <td className="px-4 py-3">
                     <StatusPill active={p.activo} />
                   </td>
@@ -709,6 +763,8 @@ function Results() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [module, setModule] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
 
   useEffect(() => {
     fetchResults()
@@ -735,33 +791,22 @@ function Results() {
       </p>
     );
   }
-  if (rows.length === 0) {
-    return (
-      <p className="text-base text-muted">
-        Todavía no hay corridas registradas.
-      </p>
-    );
-  }
-
-  const visible = module
-    ? rows.filter((r) => r.scenarioId.startsWith(`${module}/`))
-    : rows;
+  const invalid = hasInvalidDateRange(desde, hasta);
+  const visible = rows.filter((run) =>
+    (!module || run.scenarioId.startsWith(`${module}/`)) &&
+    (!desde && !hasta || isWithinEcuadorDateRange(run.finishedAt, desde, hasta))
+  );
   const groups = groupByParticipant(visible);
 
   function exportCsv() {
     const suffix = module ? `-${module}` : "";
-    const day = new Date().toISOString().slice(0, 10);
-    downloadCsv(`resultados${suffix}-${day}.csv`, resultsToCsv(visible));
+    downloadCsv(`resultados${suffix}-${todayInEcuador()}.csv`, resultsToCsv(visible));
   }
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm text-body">
-          {visible.length} corridas de {groups.length} participantes. Cada uno
-          aparece solo por su seudónimo (P001…): ningún dato personal sale de
-          aquí.
-        </p>
+        <p className="text-sm text-body">Los resultados aparecen únicamente por seudónimo.</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-medium text-muted">
             <span>Módulo</span>
@@ -778,10 +823,17 @@ function Results() {
               ))}
             </select>
           </label>
+          <AdminDateRange
+            desde={desde}
+            hasta={hasta}
+            onDesdeChange={setDesde}
+            onHastaChange={setHasta}
+            onClear={() => { setDesde(""); setHasta(""); }}
+          />
           <button
             type="button"
             onClick={exportCsv}
-            disabled={visible.length === 0}
+            disabled={visible.length === 0 || invalid}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 text-sm font-medium text-ink transition hover:bg-surface-strong disabled:opacity-50"
           >
             <Download aria-hidden className="size-4" strokeWidth={1.75} />
@@ -791,7 +843,7 @@ function Results() {
       </div>
 
       {groups.length === 0 ? (
-        <p className="text-base text-muted">No hay corridas en este módulo.</p>
+        <p className="text-base text-muted">No hay corridas para este rango.</p>
       ) : (
         <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline-strong">
           {groups.map((g) => (
@@ -870,6 +922,9 @@ function Results() {
           ))}
         </ul>
       )}
+      {!invalid && <p className="mt-4 text-sm text-muted">
+        Participantes: {groups.length} · Corridas: {visible.length}
+      </p>}
     </div>
   );
 }
@@ -898,7 +953,7 @@ function Admin() {
 
       <main className="mx-auto max-w-7xl p-6">
         <div
-          className="mt-8 flex flex-wrap gap-1 border-b border-hairline pb-3"
+          className="mt-4 flex flex-wrap gap-1 border-b border-hairline pb-3"
           role="tablist"
         >
           <button
@@ -932,7 +987,7 @@ function Admin() {
           </button>
         </div>
 
-        <section className="mt-8">{content}</section>
+        <section className="mt-4">{content}</section>
       </main>
     </div>
   );

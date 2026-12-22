@@ -145,15 +145,19 @@ describe('Encuesta SUS', () => {
       .mockResolvedValue([row] as never);
 
     const results = await service.results();
-    expect(results).toEqual([
-      {
-        pseudonym: 'P007',
-        department: 'Biblioteca',
-        version: SUS_VERSION,
-        answers,
-        score: 85,
-      },
-    ]);
+    expect(results).toEqual({
+      rows: [
+        {
+          pseudonym: 'P007',
+          department: 'Biblioteca',
+          version: SUS_VERSION,
+          answers,
+          score: 85,
+        },
+      ],
+      participantCount: 1,
+      responseCount: 1,
+    });
     expect(JSON.stringify(results)).not.toContain('private-id');
     expect(JSON.stringify(results)).not.toContain('participantSeq');
   });
@@ -173,7 +177,9 @@ describe('Encuesta SUS', () => {
       .spyOn(prisma.susResponse, 'findMany')
       .mockResolvedValue([row] as never);
 
-    const [result] = await service.results();
+    const {
+      rows: [result],
+    } = await service.results();
 
     expect(result.answers).toEqual([]);
   });

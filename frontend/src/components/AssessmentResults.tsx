@@ -1,25 +1,100 @@
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
-import { fetchAssessmentResults, type AssessmentResult } from '../lib/api'
+import AdminDateRange from './AdminDateRange'
+import { hasInvalidDateRange, todayInEcuador } from '../lib/adminDateRange'
+import {
+  fetchAssessmentResults,
+  type AssessmentResults as AssessmentResultsData,
+} from '../lib/api'
 import { assessmentResultsToCsv, downloadCsv } from '../lib/resultsCsv'
 
 export default function AssessmentResults() {
-  const [rows, setRows] = useState<AssessmentResult[] | null>(null)
+  const [results, setResults] = useState<AssessmentResultsData | null>(null)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
+  const [desde, setDesde] = useState('')
+  const [hasta, setHasta] = useState('')
+  const invalid = hasInvalidDateRange(desde, hasta)
+
   useEffect(() => {
+    if (invalid) {
+      setResults(null)
+      setError(false)
+      return
+    }
     let cancelled = false
-    fetchAssessmentResults().then(
-      (results) => { if (!cancelled) setRows(results) },
+    setResults(null)
+    setError(false)
+    fetchAssessmentResults(desde || undefined, hasta || undefined).then(
+      (value) => { if (!cancelled) setResults(value) },
       () => { if (!cancelled) setError(true) },
     )
     return () => { cancelled = true }
-  }, [retry])
-  if (error) return <div><p role="alert" className="text-danger">No pudimos cargar las evaluaciones.</p><button className="min-h-11 text-link underline" onClick={() => { setError(false); setRetry((value) => value + 1) }}>Reintentar</button></div>
-  if (!rows) return <p role="status" className="text-body">Cargando evaluaciones…</p>
-  return <div className="space-y-4">
-    <p className="text-base text-body">Evaluaciones por seudónimo. Los puntajes son aciertos de 0 a 21; la diferencia se calcula solo para pares completos. En el CSV, las respuestas de 1 a 4 siguen el orden del cuestionario. Las cuentas sin medición inicial quedan fuera de la comparación.</p>
-    <button disabled={rows.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-control bg-surface px-4 text-ink disabled:opacity-60" onClick={() => downloadCsv(`evaluaciones-${new Date().toISOString().slice(0, 10)}.csv`, assessmentResultsToCsv(rows))}><Download aria-hidden className="size-4" />Exportar evaluaciones CSV</button>
-    {rows.length === 0 ? <p className="text-body">Todavía no hay evaluaciones registradas.</p> : <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-base text-body"><thead><tr className="border-b border-hairline"><th className="p-3">Seudónimo</th><th className="p-3">Inicial</th><th className="p-3">Final</th><th className="p-3">Diferencia</th></tr></thead><tbody>{rows.map((row) => <tr key={row.pseudonym} className="border-b border-hairline"><td className="p-3">{row.pseudonym}</td><td className="p-3">{row.pretest?.score ?? (row.baselineMissing ? 'Sin medición inicial' : 'Pendiente')}</td><td className="p-3">{row.posttest?.score ?? 'Pendiente'}</td><td className="p-3">{row.pretest && row.posttest ? row.improvement ?? '—' : 'No comparable'}</td></tr>)}</tbody></table></div>}
-  </div>
+  }, [retry, desde, hasta, invalid])
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="max-w-3xl text-sm text-body">
+          Puntajes de 0 a 21. El rango incluye a quien tenga una medición inicial o final dentro del período y conserva el par para comparar.
+        </p>
+        <div className="ml-auto flex flex-wrap items-end gap-2">
+          <AdminDateRange
+            desde={desde}
+            hasta={hasta}
+            onDesdeChange={setDesde}
+            onHastaChange={setHasta}
+            onClear={() => { setDesde(''); setHasta('') }}
+          />
+          <button
+            type="button"
+            disabled={!results || results.rows.length === 0 || invalid}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-control bg-surface px-3 text-sm text-ink disabled:opacity-60"
+            onClick={() => results && downloadCsv(`evaluaciones-${todayInEcuador()}.csv`, assessmentResultsToCsv(results.rows))}
+          >
+            <Download aria-hidden className="size-4" />
+            Exportar CSV
+          </button>
+        </div>
+      </div>
+      {invalid ? null : error ? (
+        <div>
+          <p role="alert" className="text-sm text-danger">No pudimos cargar las evaluaciones.</p>
+          <button type="button" className="min-h-11 text-link underline" onClick={() => setRetry((value) => value + 1)}>Reintentar</button>
+        </div>
+      ) : !results ? (
+        <p role="status" className="text-sm text-body">Cargando evaluaciones…</p>
+      ) : results.rows.length === 0 ? (
+        <p className="text-sm text-muted">No hay evaluaciones para este rango.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm text-body">
+            <thead>
+              <tr className="border-b border-hairline text-muted">
+                <th className="p-3">Seudónimo</th>
+                <th className="p-3">Inicial</th>
+                <th className="p-3">Final</th>
+                <th className="p-3">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.rows.map((row) => (
+                <tr key={row.pseudonym} className="border-b border-hairline">
+                  <td className="p-3">{row.pseudonym}</td>
+                  <td className="p-3">{row.pretest?.score ?? (row.baselineMissing ? 'Sin medición inicial' : 'Pendiente')}</td>
+                  <td className="p-3">{row.posttest?.score ?? 'Pendiente'}</td>
+                  <td className="p-3">{row.pretest && row.posttest ? row.improvement ?? '—' : 'No comparable'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {results && !invalid && (
+        <p className="text-sm text-muted">
+          Participantes: {results.participantCount} · Mediciones en rango: {results.measurementCount}
+        </p>
+      )}
+    </div>
+  )
 }

@@ -14,19 +14,23 @@ function response(score: number): AssessmentResponse {
 }
 
 describe('AssessmentResults', () => {
-  beforeEach(() => { load.mockReset().mockResolvedValue([]) })
+  beforeEach(() => { load.mockReset().mockResolvedValue({ rows: [], participantCount: 0, measurementCount: 0 }) })
 
   it('informa la carga y desactiva exportación cuando aún no hay evaluaciones', async () => {
     render(<AssessmentResults />)
     expect(screen.getByRole('status')).toBeDefined()
-    const button = await screen.findByRole('button', { name: 'Exportar evaluaciones CSV' })
+    const button = await screen.findByRole('button', { name: 'Exportar CSV' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('permite recuperar una carga fallida y consultar los resultados al reintentar', async () => {
     load.mockRejectedValueOnce(new Error('Servicio temporalmente indisponible.'))
-    load.mockResolvedValueOnce([{ pseudonym: 'P001', department: null, version: 1, baselineMissing: false, pretest: response(0), posttest: response(3), improvement: 3 }])
+    load.mockResolvedValueOnce({
+      rows: [{ pseudonym: 'P001', department: null, version: 1, baselineMissing: false, pretest: response(0), posttest: response(3), improvement: 3 }],
+      participantCount: 1,
+      measurementCount: 2,
+    })
     render(<AssessmentResults />)
     expect(await screen.findByRole('alert')).toBeDefined()
     expect(screen.queryByRole('table')).toBeNull()
@@ -34,7 +38,7 @@ describe('AssessmentResults', () => {
     const row = (await screen.findByText('P001')).closest('tr')!
     expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['P001', '0', '3', '3'])
     expect(screen.queryByRole('alert')).toBeNull()
-    expect((screen.getByRole('button', { name: 'Exportar evaluaciones CSV' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Exportar CSV' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('distingue pares, pendientes y falta de medición inicial sin inventar diferencias', async () => {
@@ -46,7 +50,7 @@ describe('AssessmentResults', () => {
       { pseudonym: 'P005', department: null, version: 1, baselineMissing: false, pretest: null, posttest: null, improvement: null },
       { pseudonym: 'P006', department: null, version: 1, baselineMissing: false, pretest: response(4), posttest: response(5), improvement: null },
     ]
-    load.mockResolvedValue(rows)
+    load.mockResolvedValue({ rows, participantCount: rows.length, measurementCount: rows.length * 2 })
     render(<AssessmentResults />)
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
