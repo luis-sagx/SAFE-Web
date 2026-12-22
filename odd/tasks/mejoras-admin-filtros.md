@@ -10,7 +10,7 @@ Restricciones: UI y mensajes en español, identificadores nuevos en inglés, hor
 
 TDD: desactivado. Fuente observada: no se encontró una configuración activa de sesión/proyecto y `odd/tasks/mejoras-ui-y-confidencialidad.md` registra TDD off. Runners conocidos: Vitest `pnpm test` en frontend, Jest `pnpm test` y E2E `pnpm test:e2e` en backend.
 
-RDD: disabled/unmanaged. No existe herramienta nativa `gentle-ai` en este entorno. Estrategia de entrega: `single-pr`, por indicación del usuario. Una sola rama local `feat/admin-fecha-filtros` parte de `espe-ciso`; el usuario creará la PR. Límites de slice: T1 `9db3d4d`, T2 pendiente y T3 pendiente. Previsión de cambios autorales revisada tras T2: alrededor de 650 líneas.
+RDD: disabled/unmanaged. No existe herramienta nativa `gentle-ai` en este entorno. Estrategia de entrega: `single-pr`, por indicación del usuario. Una sola rama local `feat/admin-fecha-filtros` parte de `espe-ciso`; el usuario creará la PR. Límites de slice: T1 `9db3d4d`; T2 y T3 comparten `666dc3f` porque sus cambios de resultados, espacio y navegación están en `Admin.tsx` y se verificaron juntos. Cambios autorales totales observados: 832 líneas.
 
 Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro archivos y la implementación cruza al menos el backend de entrenamiento, tipos/utilidades CSV y componentes frontend; aplica el trigger de mapeo y de escritor de AGENTS.md. El worker debe leer este documento antes de escribir.
 
@@ -24,6 +24,6 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 
 - Diseño creado y revisado. El usuario pidió implementar y aclaró hora ecuatoriana.
 - El espejo Engram está pendiente: `engram context` falló porque `/home/luissagnay/.engram/.instance-id.lock` requiere escritura fuera de raíces permitidas y la red del contenedor no resolvió GitHub.
-- T1 quedó registrado en `9db3d4d`. T2 y T3 tienen sus cambios y checks completos, commits pendientes porque el sandbox impide crear `.git/index.lock`. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
+- T1 quedó registrado en `9db3d4d`. T2 y T3 quedaron registrados juntos en `666dc3f`. Typecheck/build pasaron en backend y frontend, lint pasó con advertencias existentes en frontend. No se ejecutaron suites de pruebas. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
 - Rama solicitada creada desde `espe-ciso`: `feat/admin-fecha-filtros`.
-- Siguiente paso: registrar T2 y T3 cuando la escritura del índice Git esté disponible, luego sincronizar Engram.
+- Siguiente paso: sincronizar Engram cuando el directorio de instancia esté disponible y entregar la rama al usuario para su PR.

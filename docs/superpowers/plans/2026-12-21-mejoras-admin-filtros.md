@@ -69,7 +69,7 @@
 - [x] In SUS, count distinct participants and matching responses and export the visible responses.
 - [x] Keep clear-range controls, empty states, loading and error handling.
 - [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
-- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+- [x] Commit del trabajo de T2 y T3 junto en `666dc3f` (`feat(admin): filtrar y ordenar panel`). Los cambios comparten `Admin.tsx` y pasaron el conjunto de comprobaciones frontend.
 
 ### Task 3: Espaciado y ordenamiento de Participantes
 
@@ -84,7 +84,7 @@
 - [x] Add ascending/descending sort toggles on safe participant columns, with accessible labels and stable tie handling.
 - [x] Keep registration date and pseudonym absent from the participant list.
 - [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
-- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+- [x] Commit del trabajo de T2 y T3 junto en `666dc3f` (`feat(admin): filtrar y ordenar panel`). Los cambios comparten `Admin.tsx` y pasaron el conjunto de comprobaciones frontend.
 
 ## Functional checks pending
 
