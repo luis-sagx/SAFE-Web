@@ -697,8 +697,9 @@ Por autorización expresa del usuario el 2026-12-22, el panel de administración
 muestra `Account.createdAt` junto al nombre y correo en la tabla de
 Participantes, con día, mes y año en `America/Guayaquil`. Esta fecha permite
 relacionar el orden de registro con los seudónimos del estudio; el usuario
-aceptó ese riesgo para esta vista. El seudónimo sigue ausente de las respuestas
-de cuentas y la fecha no se incorpora a resultados ni a sus exportaciones.
+autorizó expresamente esta presentación. El seudónimo sigue ausente de las
+respuestas de cuentas y la fecha no se incorpora a resultados ni a sus
+exportaciones.
 
 ### 7.2 Evaluación inicial y final
 
