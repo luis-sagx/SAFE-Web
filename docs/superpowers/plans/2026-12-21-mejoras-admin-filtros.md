@@ -47,7 +47,7 @@
 - [x] For SUS, filter the existing one-per-version response by `submittedAt` and return row and participant counts.
 - [x] Preserve current no-range behavior and serialized fields.
 - [x] Run `pnpm lint:ci` and `pnpm build` from `backend/`.
-- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+- [x] Commit `9db3d4d` (`feat(results): filtrar evaluaciones y SUS por fecha`).
 
 ### Task 2: Rango, conteos y exportación en Evaluaciones, SUS y Resultados
 
@@ -62,13 +62,13 @@
 - Consumes: T1 result envelopes and date-only filters from accessible native date inputs.
 - Produces: compact Spanish filter bars; totals for distinct participants and matched records; CSVs matching the agreed visible set.
 
-- [ ] Add optional `desde`/`hasta` arguments to `fetchAssessmentResults` and `fetchSusResults` and model the T1 envelopes.
-- [ ] Convert local calendar selections in `America/Guayaquil` consistently; show localized validation for an inverted range.
-- [ ] In Results, filter by `finishedAt`, combine with module, count distinct pseudonyms and visible runs, and export the same visible runs.
-- [ ] In Assessments, show both phases for a matching participant and show matched measurement count. Export the same matched participant set with both phases.
-- [ ] In SUS, count distinct participants and matching responses and export the visible responses.
-- [ ] Keep clear-range controls, empty states, loading and error handling.
-- [ ] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
+- [x] Add optional `desde`/`hasta` arguments to `fetchAssessmentResults` and `fetchSusResults` and model the T1 envelopes.
+- [x] Convert local calendar selections in `America/Guayaquil` consistently; show localized validation for an inverted range.
+- [x] In Results, filter by `finishedAt`, combine with module, count distinct pseudonyms and visible runs, and export the same visible runs.
+- [x] In Assessments, show both phases for a matching participant and show matched measurement count. Export the same matched participant set with both phases.
+- [x] In SUS, count distinct participants and matching responses and export the visible responses.
+- [x] Keep clear-range controls, empty states, loading and error handling.
+- [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
 - [ ] Commit the work unit with a Conventional Commit message in Spanish.
 
 ### Task 3: Espaciado y ordenamiento de Participantes
@@ -80,10 +80,10 @@
 - Consumes: current participant data and existing display fields.
 - Produces: accessible sortable headers for name, email, account status and certificate status; name ascending by default.
 
-- [ ] Reduce vertical gaps above the tab list and tab content.
-- [ ] Add ascending/descending sort toggles on safe participant columns, with accessible labels and stable tie handling.
-- [ ] Keep registration date and pseudonym absent from the participant list.
-- [ ] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
+- [x] Reduce vertical gaps above the tab list and tab content.
+- [x] Add ascending/descending sort toggles on safe participant columns, with accessible labels and stable tie handling.
+- [x] Keep registration date and pseudonym absent from the participant list.
+- [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
 - [ ] Commit the work unit with a Conventional Commit message in Spanish.
 
 ## Functional checks pending
