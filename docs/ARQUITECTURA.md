@@ -659,6 +659,13 @@ El consentimiento informado debe decir explícitamente:
 - que el equipo puede exportar en CSV esos datos y los puntajes con seudónimo,
   sin datos de identidad, y que las publicaciones presentan datos agregados.
 
+Por autorización expresa del usuario el 2026-12-22, el panel de administración
+muestra `Account.createdAt` junto al nombre y correo en la tabla de
+Participantes, con día, mes y año en `America/Guayaquil`. Esta fecha permite
+relacionar el orden de registro con los seudónimos del estudio; el usuario
+aceptó ese riesgo para esta vista. El seudónimo sigue ausente de las respuestas
+de cuentas y la fecha no se incorpora a resultados ni a sus exportaciones.
+
 ### 7.2 Evaluación inicial y final
 
 La evaluación inicial requiere cuenta confirmada y sesión autenticada. Se

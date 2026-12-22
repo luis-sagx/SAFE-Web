@@ -372,6 +372,7 @@ export function restartModule(module: string): Promise<Progress> {
 
 export interface AdminParticipant {
   id: string
+  createdAt: string
   nombre: string | null
   apellido: string | null
   email: string | null

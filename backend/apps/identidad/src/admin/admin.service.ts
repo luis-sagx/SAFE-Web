@@ -23,6 +23,7 @@ const NOT_FOUND: Record<ManagedRole, string> = {
 
 export interface AdminParticipant {
   id: string;
+  createdAt: string;
   nombre: string | null;
   apellido: string | null;
   email: string | null;
@@ -39,18 +40,19 @@ export interface AdminCertificateStatus {
 /// Lo que el supervisor ve de cada cuenta. Sin `cedulaHash` ni `passwordHash`:
 /// no tienen por qué salir del servidor. La cédula en claro no existe.
 ///
-/// Tampoco sale el seudónimo (P001) ni la fecha de alta: el seudónimo es el
-/// número de orden de registro, así que cualquiera de los dos junto al nombre
-/// enlaza a la persona con sus resultados. Identidad y resultados se ven en
-/// pestañas separadas y nunca juntos.
+/// El usuario autorizó mostrar `createdAt` en Participantes. El seudónimo
+/// permanece fuera de esta respuesta, así que el panel no muestra el valor que
+/// enlaza directamente la cuenta con los resultados.
 const ADMIN_FIELDS = {
   id: true,
+  createdAt: true,
   profile: { select: { nombre: true, apellido: true, email: true } },
   disabledAt: true,
 } as const;
 
 interface AdminRow {
   id: string;
+  createdAt: Date;
   profile: {
     nombre: string | null;
     apellido: string | null;
@@ -73,6 +75,7 @@ interface AdminCertificateRow {
 function toView(p: AdminRow, piiKey: string): AdminParticipant {
   return {
     id: p.id,
+    createdAt: p.createdAt.toISOString(),
     nombre: decryptOptional(p.profile?.nombre ?? null, piiKey),
     apellido: decryptOptional(p.profile?.apellido ?? null, piiKey),
     email: decryptOptional(p.profile?.email ?? null, piiKey),
@@ -82,8 +85,8 @@ function toView(p: AdminRow, piiKey: string): AdminParticipant {
 }
 
 /// Orden alfabético por nombre completo. Se ordena ya descifrado: en la base
-/// solo hay texto cifrado. No se ordena por fecha de alta porque ese orden
-/// coincide con el del seudónimo.
+/// solo hay texto cifrado. La interfaz permite ordenar la fecha de alta por la
+/// autorización expresa del usuario; no se incluye el seudónimo en esta vista.
 function byName(a: AdminParticipant, b: AdminParticipant): number {
   const name = (p: AdminParticipant) => `${p.nombre ?? ''} ${p.apellido ?? ''}`;
   return name(a).localeCompare(name(b), 'es', { sensitivity: 'base' });

@@ -113,7 +113,7 @@ function Participants() {
   const [error, setError] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const [sortKey, setSortKey] = useState<"nombre" | "email" | "activo" | "certificado">("nombre");
+  const [sortKey, setSortKey] = useState<"nombre" | "email" | "createdAt" | "activo" | "certificado">("nombre");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const load = useCallback(() => {
@@ -132,6 +132,8 @@ function Participants() {
       comparison = fullName(left).localeCompare(fullName(right), "es", { sensitivity: "base" });
     } else if (sortKey === "email") {
       comparison = (left.email ?? "").localeCompare(right.email ?? "", "es", { sensitivity: "base" });
+    } else if (sortKey === "createdAt") {
+      comparison = Date.parse(left.createdAt) - Date.parse(right.createdAt);
     } else if (sortKey === "activo") {
       comparison = Number(left.activo) - Number(right.activo);
     } else {
@@ -275,11 +277,12 @@ function Participants() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-hairline-strong">
-          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1000px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-hairline bg-canvas-soft text-muted">
                 <th aria-sort={sortKey === "nombre" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Nombre", "nombre")}</th>
                 <th aria-sort={sortKey === "email" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Correo", "email")}</th>
+                <th aria-sort={sortKey === "createdAt" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Fecha de alta", "createdAt")}</th>
                 <th aria-sort={sortKey === "activo" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Estado", "activo")}</th>
                 <th aria-sort={sortKey === "certificado" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Certificado", "certificado")}</th>
                 <th className="px-4 py-3 text-right font-semibold">Acciones</th>
@@ -295,6 +298,7 @@ function Participants() {
                   <td className="px-4 py-3 text-body">
                     {p.email ?? "Sin correo"}
                   </td>
+                  <td className="px-4 py-3 text-body tabular-nums">{date(p.createdAt)}</td>
                   <td className="px-4 py-3">
                     <StatusPill active={p.activo} />
                   </td>
