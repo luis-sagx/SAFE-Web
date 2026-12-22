@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import {
   AdminGuard,
   CurrentParticipant,
@@ -8,6 +8,7 @@ import {
 } from '@comun';
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
+import { DateRangeQueryDto } from '../common/date-range-query.dto';
 import { QUESTIONNAIRE } from './questionnaire';
 @Controller('assessments')
 @UseGuards(JwtAuthGuard)
@@ -33,7 +34,7 @@ export class AssessmentsController {
   }
   @Get('results')
   @UseGuards(AdminGuard)
-  results() {
-    return this.assessments.results();
+  results(@Query() query: DateRangeQueryDto) {
+    return this.assessments.results(query);
   }
 }

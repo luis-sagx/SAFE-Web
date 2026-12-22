@@ -1,0 +1,92 @@
+# Mejoras de administración Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Compactar el panel, ordenar Participantes con criterios seguros y filtrar Evaluaciones, SUS y Resultados por rango de días de Ecuador con conteos y exportaciones alineadas.
+
+**Architecture:** La interfaz mantiene los controles de fecha. El cliente filtra Resultados usando `finishedAt`. El backend de entrenamiento acepta rangos `desde`/`hasta` en Evaluaciones y SUS, aplica los límites diarios de `America/Guayaquil` sobre `submittedAt` y devuelve registros y conteos sin serializar fechas. No se cambian los esquemas Prisma.
+
+**Tech Stack:** React, TypeScript, Tailwind v4, NestJS, Prisma, pnpm, Vitest y Jest existentes.
+
+**Spec:** `docs/superpowers/specs/2026-12-21-admin-dashboard-improvements-design.md`
+
+## Global Constraints
+
+- No añadir dependencias ni modificar el esquema de base de datos.
+- UI en español, identificadores nuevos en inglés.
+- Interpretar las fechas en `America/Guayaquil`, ambos extremos inclusivos.
+- No revelar fecha de alta junto a identidades ni exponer `submittedAt` en las respuestas administrativas.
+- Mantener el CSV de Evaluaciones con ambos puntajes de cada participante coincidente, aunque solo una medición coincida con el rango.
+
+## Review Focus
+
+- Límites diarios en Ecuador: comprobar la inclusión de registros en ambas medianoches y exclusión inmediatamente fuera del rango en el backend.
+- Rango invertido: la interfaz muestra error en español y no envía ni exporta resultados.
+- Solo una fase dentro del rango: conservar el par visible/exportable, pero contar solo las fases coincidentes.
+- Filtros combinados en Resultados: el total y el CSV respetan módulo y rango a la vez.
+- Privacidad: respuestas JSON/CSV de Evaluaciones y SUS no contienen fecha, identidad ni `participantId`.
+
+---
+
+### Task 1: Filtros de fecha en APIs de Evaluaciones y SUS
+
+**Files:**
+- Modify: `backend/apps/entrenamiento/src/assessments/assessments.controller.ts`
+- Modify: `backend/apps/entrenamiento/src/assessments/assessments.service.ts`
+- Modify: `backend/apps/entrenamiento/src/sus/sus.controller.ts`
+- Modify: `backend/apps/entrenamiento/src/sus/sus.service.ts`
+- Create: query DTO files adjacent to the two controllers if needed for validation.
+- Test: existing service/e2e suites only if an explicitly authorized test pass is requested.
+
+**Interfaces:**
+- Consumes: optional query dates `desde` and `hasta` as strict `YYYY-MM-DD` strings.
+- Produces: `{ rows, participantCount, measurementCount }` for assessments and `{ rows, participantCount, responseCount }` for SUS. No serialized date fields.
+
+- [x] Implement strict date input validation and convert open/inclusive day ranges to `America/Guayaquil` instants.
+- [x] For assessments, identify participants with a PRE or POST in range, then return both phases for each matching pseudonym. Count only phase records inside the range.
+- [x] For SUS, filter the existing one-per-version response by `submittedAt` and return row and participant counts.
+- [x] Preserve current no-range behavior and serialized fields.
+- [x] Run `pnpm lint:ci` and `pnpm build` from `backend/`.
+- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+
+### Task 2: Rango, conteos y exportación en Evaluaciones, SUS y Resultados
+
+**Files:**
+- Modify: `frontend/src/components/AssessmentResults.tsx`
+- Modify: `frontend/src/components/SusResults.tsx`
+- Modify: `frontend/src/pages/Admin.tsx`
+- Modify: `frontend/src/lib/api.ts`
+- Modify: `frontend/src/lib/resultsCsv.ts` only if needed to keep selected rows aligned.
+
+**Interfaces:**
+- Consumes: T1 result envelopes and date-only filters from accessible native date inputs.
+- Produces: compact Spanish filter bars; totals for distinct participants and matched records; CSVs matching the agreed visible set.
+
+- [ ] Add optional `desde`/`hasta` arguments to `fetchAssessmentResults` and `fetchSusResults` and model the T1 envelopes.
+- [ ] Convert local calendar selections in `America/Guayaquil` consistently; show localized validation for an inverted range.
+- [ ] In Results, filter by `finishedAt`, combine with module, count distinct pseudonyms and visible runs, and export the same visible runs.
+- [ ] In Assessments, show both phases for a matching participant and show matched measurement count. Export the same matched participant set with both phases.
+- [ ] In SUS, count distinct participants and matching responses and export the visible responses.
+- [ ] Keep clear-range controls, empty states, loading and error handling.
+- [ ] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
+- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+
+### Task 3: Espaciado y ordenamiento de Participantes
+
+**Files:**
+- Modify: `frontend/src/pages/Admin.tsx`
+
+**Interfaces:**
+- Consumes: current participant data and existing display fields.
+- Produces: accessible sortable headers for name, email, account status and certificate status; name ascending by default.
+
+- [ ] Reduce vertical gaps above the tab list and tab content.
+- [ ] Add ascending/descending sort toggles on safe participant columns, with accessible labels and stable tie handling.
+- [ ] Keep registration date and pseudonym absent from the participant list.
+- [ ] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
+- [ ] Commit the work unit with a Conventional Commit message in Spanish.
+
+## Functional checks pending
+
+- Backend E2E `pnpm test:e2e` was identified as the existing contract check, but this session has not been authorized to add or run tests.
+- Frontend and backend automated test commands remain unrun for the same reason.

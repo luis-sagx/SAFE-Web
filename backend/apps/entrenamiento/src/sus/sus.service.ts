@@ -7,6 +7,8 @@ import { ASSESSMENT_SCENARIOS } from '../assessments/scenario-cohort';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSusResponseDto } from './create-sus-response.dto';
 import { scoreSus, SUS_VERSION } from './sus-survey';
+import { dateRange } from '../common/date-range';
+import type { DateRangeQueryDto } from '../common/date-range-query.dto';
 
 @Injectable()
 export class SusService {
@@ -87,20 +89,28 @@ export class SusService {
     return this.status(participant.sub);
   }
 
-  async results() {
+  async results(query?: DateRangeQueryDto) {
+    const range = dateRange(query);
     const responses = await this.prisma.susResponse.findMany({
-      where: { version: SUS_VERSION },
+      where: {
+        version: SUS_VERSION,
+        ...(range ? { submittedAt: range } : {}),
+      },
       orderBy: { participantSeq: 'asc' },
       include: { answerRows: true },
     });
-    return responses.map((response) => ({
-      pseudonym: pseudonym(response.participantSeq),
-      version: response.version,
-      answers: response.answerRows
-        .slice()
-        .sort((left, right) => left.questionId - right.questionId)
-        .map((answer) => answer.answer),
-      score: response.score,
-    }));
+    return {
+      rows: responses.map((response) => ({
+        pseudonym: pseudonym(response.participantSeq),
+        version: response.version,
+        answers: response.answerRows
+          .slice()
+          .sort((left, right) => left.questionId - right.questionId)
+          .map((answer) => answer.answer),
+        score: response.score,
+      })),
+      participantCount: responses.length,
+      responseCount: responses.length,
+    };
   }
 }

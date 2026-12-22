@@ -167,7 +167,9 @@ describe('Evaluaciones del estudio', () => {
     }));
     rows[0].answers = [];
     rows[1].answers = [];
-    const [row] = await service.results();
+    const {
+      rows: [row],
+    } = await service.results();
     expect(row).toMatchObject({
       pseudonym: 'P007',
       improvement: 10,
@@ -177,7 +179,9 @@ describe('Evaluaciones del estudio', () => {
     expect(row).not.toHaveProperty('participantSeq');
   });
   it('mantiene sin comparación los finales sin inicial y pendientes migrados', async () => {
-    const [row] = await fixture({
+    const {
+      rows: [row],
+    } = await fixture({
       phases: ['POST'],
     }).service.results();
     expect(row).toMatchObject({
@@ -185,7 +189,11 @@ describe('Evaluaciones del estudio', () => {
       pretest: null,
       improvement: null,
     });
-    expect(await fixture().service.results()).toEqual([]);
+    expect(await fixture().service.results()).toMatchObject({
+      rows: [],
+      participantCount: 0,
+      measurementCount: 0,
+    });
   });
   it('no usa el arreglo legacy cuando no hay filas relacionales', async () => {
     const { service, rows } = fixture({ phases: ['PRE'] });
@@ -194,7 +202,9 @@ describe('Evaluaciones del estudio', () => {
     };
     row.answerRows = [];
 
-    const [result] = await service.results();
+    const {
+      rows: [result],
+    } = await service.results();
 
     expect(result.pretest?.answers).toEqual([]);
   });
