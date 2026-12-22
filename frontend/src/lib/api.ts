@@ -103,10 +103,23 @@ export interface Credentials {
   nombre: string
   apellido: string
   email: string
-  /// Solo viaja en el registro. El backend guarda su HMAC y descarta el valor:
+  /// El backend guarda su HMAC y descarta el valor:
   /// la cédula en claro no existe en la base ni vuelve en ninguna respuesta.
   cedula: string
   password: string
+  /// Uno de `DEPARTMENTS`; se usa en el análisis junto al seudónimo, nunca junto al nombre.
+  department: string
+}
+
+export interface PendingRegistration {
+  email: string
+  emailSent: boolean
+}
+
+interface PendingEmailChange {
+  cedula: string
+  password: string
+  newEmail: string
 }
 
 export class ApiError extends Error {
@@ -290,10 +303,18 @@ async function requestBlob(
   return response.blob()
 }
 
-export function register(credentials: Credentials): Promise<{ email: string }> {
-  return request<{ email: string }>('/auth/register', {
+export function register(credentials: Credentials): Promise<PendingRegistration> {
+  return request<PendingRegistration>('/auth/register', {
     method: 'POST',
     body: credentials,
+    auth: false,
+  })
+}
+
+export function changePendingEmail(change: PendingEmailChange): Promise<PendingRegistration> {
+  return request<PendingRegistration>('/auth/change-pending-email', {
+    method: 'POST',
+    body: change,
     auth: false,
   })
 }
@@ -389,6 +410,7 @@ export interface AdminCertificateStatus {
 /** Una corrida del estudio, seudonimizada. Sin ningún dato personal. */
 export interface RunResult {
   seudonimo: string
+  department: string | null
   scenarioId: string
   version: number
   outcome: RunOutcome
@@ -555,6 +577,7 @@ export interface AssessmentResponse {
 
 export interface AssessmentResult {
   pseudonym: string
+  department: string | null
   version: number
   baselineMissing: boolean
   pretest: AssessmentResponse | null
@@ -581,6 +604,7 @@ export interface SusPayload {
 
 export interface SusResult {
   pseudonym: string
+  department: string | null
   version: number
   answers: number[]
   score: number

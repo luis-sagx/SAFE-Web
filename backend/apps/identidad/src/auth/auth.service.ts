@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -13,6 +14,7 @@ import { hashEcuadorianId } from '../cedula/cedula';
 import { MailService } from '../mail/mail.service';
 import { encrypt, decryptOptional, hashEmail } from '../pii/pii';
 import { PrismaService } from '../prisma/prisma.service';
+import { ChangePendingEmailDto } from './dto/change-pending-email.dto';
 import { LoginDto } from './dto/login.dto';
 import { PatchMeDto } from './dto/patch-me.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -49,6 +51,36 @@ const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 /// 24 horas: confirmar cuenta es menos urgente que resetear una clave
 /// comprometida (30 minutos), pero no debe quedar vigente indefinidamente.
 const EMAIL_CONFIRMATION_TTL_MS = 24 * 60 * 60 * 1000;
+const REGISTRATION_TTL_MS = 7 * EMAIL_CONFIRMATION_TTL_MS;
+
+const PENDING_EMAIL_CHANGE_INVALID =
+  'No se pudo cambiar el correo. Revisa tu cédula y contraseña o vuelve a registrarte si la reserva venció.';
+
+export interface RegistrationEmailResult {
+  email: string;
+  emailSent: boolean;
+}
+
+function activeRegistration(now: Date) {
+  return [
+    { registrationExpiresAt: null },
+    { registrationExpiresAt: { gt: now } },
+  ];
+}
+
+function passwordResetEligible() {
+  return [
+    { role: { code: { not: 'PARTICIPANT' } } },
+    { emailConfirmedAt: { not: null } },
+  ];
+}
+
+function confirmationExpiry(now: Date, registrationExpiresAt?: Date | null) {
+  const normalExpiry = now.getTime() + EMAIL_CONFIRMATION_TTL_MS;
+  return new Date(
+    Math.min(normalExpiry, registrationExpiresAt?.getTime() ?? normalExpiry),
+  );
+}
 
 /// Un solo mensaje: no hace falta distinguir "nunca confirmaste" de
 /// cualquier otra causa de rechazo del lado del participante.
@@ -87,7 +119,7 @@ interface AccountWithOnboarding {
 /// `seq` y `tokenVersion` solo hacen falta para firmar los tokens de sesión,
 /// nunca salen en la respuesta (ver `session()` más abajo).
 type AccountWithSession = AccountWithOnboarding & {
-  studyParticipant: { seq: number } | null;
+  studyParticipant: { seq: number; department: string | null } | null;
   tokenVersion: number;
 };
 
@@ -104,7 +136,7 @@ const PROFILE_FIELDS = {
 /// `seq` se necesita para firmar el token pero no se devuelve al cliente.
 const SESSION_FIELDS = {
   ...PROFILE_FIELDS,
-  studyParticipant: { select: { seq: true } },
+  studyParticipant: { select: { seq: true, department: true } },
   tokenVersion: true,
 } as const;
 
@@ -136,8 +168,17 @@ function isUniqueConstraintViolation(error: unknown): boolean {
   );
 }
 
+function isMissingRecord(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: string }).code === 'P2025'
+  );
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly ecuadorianIdPepper: string;
   private readonly emailPepper: string;
   private readonly piiKey: string;
@@ -165,7 +206,7 @@ export class AuthService {
     );
   }
 
-  async register(dto: RegisterDto): Promise<{ email: string }> {
+  async register(dto: RegisterDto): Promise<RegistrationEmailResult> {
     const ecuadorianIdHash = hashEcuadorianId(
       dto.cedula,
       this.ecuadorianIdPepper,
@@ -185,12 +226,17 @@ export class AuthService {
     };
     const matches = await this.prisma.account.findMany({
       where: registrationLookup,
-      select: { id: true },
+      select: { registrationExpiresAt: true },
     });
 
-    // No se reemplaza ni borra una cuenta pendiente: puede ser una cuenta
-    // legacy que debemos conservar aunque todavía no haya confirmado correo.
-    if (matches.length > 0) {
+    // Solo las nuevas reservas tienen un plazo explícito de reutilización.
+    if (
+      matches.some(
+        ({ registrationExpiresAt }) =>
+          !registrationExpiresAt ||
+          registrationExpiresAt.getTime() > Date.now(),
+      )
+    ) {
       throw new ConflictException(ALREADY_REGISTERED);
     }
 
@@ -215,16 +261,30 @@ export class AuthService {
           where: registrationLookup,
           select: { id: true },
         });
+        const now = new Date();
         if (currentMatches.length > 0) {
-          throw new ConflictException(ALREADY_REGISTERED);
+          const removed = await tx.account.deleteMany({
+            where: {
+              id: { in: currentMatches.map(({ id }) => id) },
+              ...registrationLookup,
+              registrationExpiresAt: { lte: now },
+              role: { code: 'PARTICIPANT' },
+              emailConfirmedAt: null,
+              disabledAt: null,
+            },
+          });
+          if (removed.count !== currentMatches.length) {
+            throw new ConflictException(ALREADY_REGISTERED);
+          }
         }
         await tx.account.create({
           data: {
             role: { connect: { code: 'PARTICIPANT' } },
             passwordHash,
             emailConfirmationTokenHash: hashToken(confirmationToken),
-            emailConfirmationExpiresAt: new Date(
-              Date.now() + EMAIL_CONFIRMATION_TTL_MS,
+            emailConfirmationExpiresAt: confirmationExpiry(now),
+            registrationExpiresAt: new Date(
+              now.getTime() + REGISTRATION_TTL_MS,
             ),
             profile: {
               create: {
@@ -235,7 +295,7 @@ export class AuthService {
                 cedulaHash: ecuadorianIdHash,
               },
             },
-            studyParticipant: { create: {} },
+            studyParticipant: { create: { department: dto.department } },
           },
           select: { id: true },
         });
@@ -249,10 +309,120 @@ export class AuthService {
       throw error;
     }
 
-    const link = `${this.frontendOrigin}/confirmar-correo?token=${confirmationToken}`;
-    await this.mail.sendEmailConfirmation(dto.email, dto.nombre, link);
+    return {
+      email: dto.email,
+      emailSent: await this.sendConfirmation(
+        dto.email,
+        dto.nombre,
+        confirmationToken,
+      ),
+    };
+  }
 
-    return { email: dto.email };
+  async changePendingEmail(
+    dto: ChangePendingEmailDto,
+  ): Promise<RegistrationEmailResult> {
+    const cedulaHash = hashEcuadorianId(dto.cedula, this.ecuadorianIdPepper);
+    const emailHash = hashEmail(dto.newEmail, this.emailPepper);
+    const participant = await this.prisma.account.findFirst({
+      where: {
+        role: { code: 'PARTICIPANT' },
+        emailConfirmedAt: null,
+        disabledAt: null,
+        OR: activeRegistration(new Date()),
+        profile: { is: { cedulaHash } },
+      },
+      select: {
+        id: true,
+        passwordHash: true,
+        emailConfirmationTokenHash: true,
+        registrationExpiresAt: true,
+        profile: { select: { nombre: true } },
+      },
+    });
+    const validPassword = await compare(
+      dto.password,
+      participant?.passwordHash ?? DECOY_HASH,
+    );
+    if (!participant || !validPassword) {
+      throw new UnauthorizedException(PENDING_EMAIL_CHANGE_INVALID);
+    }
+
+    const token = randomBytes(RESET_TOKEN_BYTES).toString('base64url');
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT pg_advisory_xact_lock(hashtextextended(${emailHash}, 0))::text
+        `;
+        const existing = await tx.account.findFirst({
+          where: {
+            id: { not: participant.id },
+            profile: { is: { OR: [{ emailHash }, { email: dto.newEmail }] } },
+          },
+          select: { id: true },
+        });
+        if (existing) throw new ConflictException(ALREADY_REGISTERED);
+
+        const now = new Date();
+        const updated = await tx.account.updateMany({
+          where: {
+            id: participant.id,
+            role: { code: 'PARTICIPANT' },
+            emailConfirmedAt: null,
+            disabledAt: null,
+            passwordHash: participant.passwordHash,
+            emailConfirmationTokenHash: participant.emailConfirmationTokenHash,
+            OR: activeRegistration(now),
+            profile: { is: { cedulaHash } },
+          },
+          data: {
+            emailConfirmationTokenHash: hashToken(token),
+            emailConfirmationExpiresAt: confirmationExpiry(
+              now,
+              participant.registrationExpiresAt,
+            ),
+            passwordResetTokenHash: null,
+            passwordResetExpiresAt: null,
+          },
+        });
+        if (updated.count !== 1) {
+          throw new UnauthorizedException(PENDING_EMAIL_CHANGE_INVALID);
+        }
+        await tx.accountProfile.update({
+          where: { accountId: participant.id },
+          data: { email: encrypt(dto.newEmail, this.piiKey), emailHash },
+        });
+      });
+    } catch (error) {
+      if (isMissingRecord(error)) {
+        throw new UnauthorizedException(PENDING_EMAIL_CHANGE_INVALID);
+      }
+      if (isUniqueConstraintViolation(error)) {
+        throw new ConflictException(ALREADY_REGISTERED);
+      }
+      throw error;
+    }
+
+    const name =
+      decryptOptional(participant.profile?.nombre ?? null, this.piiKey) ?? '';
+    return {
+      email: dto.newEmail,
+      emailSent: await this.sendConfirmation(dto.newEmail, name, token),
+    };
+  }
+
+  private async sendConfirmation(
+    email: string,
+    name: string,
+    token: string,
+  ): Promise<boolean> {
+    const link = `${this.frontendOrigin}/confirmar-correo?token=${token}`;
+    try {
+      return await this.mail.sendEmailConfirmation(email, name, link);
+    } catch {
+      this.logger.warn('Falló la solicitud de envío de confirmación.');
+      return false;
+    }
   }
 
   async login(dto: LoginDto) {
@@ -399,14 +569,13 @@ export class AuthService {
   /// más abajo, mismo principio): de lo contrario, este formulario serviría
   /// para averiguar qué correos están registrados en la plataforma.
   async forgotPassword(email: string): Promise<void> {
+    const emailLookup = [
+      { profile: { is: { emailHash: hashEmail(email, this.emailPepper) } } },
+      { profile: { is: { email } } },
+    ];
     const participants = await this.prisma.account.findMany({
       where: {
-        OR: [
-          {
-            profile: { is: { emailHash: hashEmail(email, this.emailPepper) } },
-          },
-          { profile: { is: { email } } },
-        ],
+        AND: [{ OR: emailLookup }, { OR: passwordResetEligible() }],
       },
       select: {
         id: true,
@@ -420,13 +589,24 @@ export class AuthService {
         .filter((participant) => !participant.disabledAt)
         .map(async (participant) => {
           const token = randomBytes(RESET_TOKEN_BYTES).toString('base64url');
-          await this.prisma.account.update({
-            where: { id: participant.id },
-            data: {
-              passwordResetTokenHash: hashToken(token),
-              passwordResetExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
-            },
-          });
+          try {
+            await this.prisma.account.update({
+              where: {
+                id: participant.id,
+                disabledAt: null,
+                AND: [{ OR: emailLookup }, { OR: passwordResetEligible() }],
+              },
+              data: {
+                passwordResetTokenHash: hashToken(token),
+                passwordResetExpiresAt: new Date(
+                  Date.now() + RESET_TOKEN_TTL_MS,
+                ),
+              },
+            });
+          } catch (error) {
+            if (isMissingRecord(error)) return;
+            throw error;
+          }
 
           const name =
             decryptOptional(participant.profile?.nombre ?? null, this.piiKey) ??
@@ -444,8 +624,9 @@ export class AuthService {
   /// cuenta desactivada con el mismo mensaje: distinguirlos no le sirve a
   /// nadie legítimo y sí le sirve a quien está probando tokens al azar.
   async resetPassword(token: string, password: string): Promise<void> {
+    const tokenHash = hashToken(token);
     const participant = await this.prisma.account.findFirst({
-      where: { passwordResetTokenHash: hashToken(token) },
+      where: { passwordResetTokenHash: tokenHash, OR: passwordResetEligible() },
       select: { id: true, disabledAt: true, passwordResetExpiresAt: true },
     });
 
@@ -458,17 +639,30 @@ export class AuthService {
       throw new UnauthorizedException(RESET_LINK_INVALID);
     }
 
-    await this.prisma.account.update({
-      where: { id: participant.id },
-      data: {
-        passwordHash: await hash(password, BCRYPT_ROUNDS),
-        passwordResetTokenHash: null,
-        passwordResetExpiresAt: null,
-        // Invalida cualquier refresh token ya emitido (otros dispositivos
-        // con sesión abierta): ver la comprobación en `refreshSession`.
-        tokenVersion: { increment: 1 },
-      },
-    });
+    const nextPasswordHash = await hash(password, BCRYPT_ROUNDS);
+    try {
+      await this.prisma.account.update({
+        where: {
+          id: participant.id,
+          disabledAt: null,
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: { gt: new Date() },
+          OR: passwordResetEligible(),
+        },
+        data: {
+          passwordHash: nextPasswordHash,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+          // Invalida cualquier refresh token ya emitido (otros dispositivos
+          // con sesión abierta): ver la comprobación en `refreshSession`.
+          tokenVersion: { increment: 1 },
+        },
+      });
+    } catch (error) {
+      if (isMissingRecord(error))
+        throw new UnauthorizedException(RESET_LINK_INVALID);
+      throw error;
+    }
   }
 
   /// Mismo principio que resetPassword: un solo mensaje para token
@@ -479,37 +673,44 @@ export class AuthService {
   /// así a valer como credencial, igual que el de restablecer contraseña: un
   /// solo uso, con vencimiento, y solo su hash en la base.
   async confirmEmail(token: string) {
-    const participant = await this.prisma.account.findFirst({
-      where: { emailConfirmationTokenHash: hashToken(token) },
-      select: { id: true, emailConfirmationExpiresAt: true, disabledAt: true },
+    const tokenHash = hashToken(token);
+    const confirmed = await this.prisma.$transaction(async (tx) => {
+      const candidate = await tx.account.findUnique({
+        where: { emailConfirmationTokenHash: tokenHash },
+        select: { id: true },
+      });
+      if (!candidate)
+        throw new UnauthorizedException(CONFIRMATION_LINK_INVALID);
+
+      const now = new Date();
+      // El token se comprueba al confirmar, para que una corrección concurrente
+      // no pueda activar el correo nuevo con un enlace de la dirección anterior.
+      const updated = await tx.account.updateMany({
+        where: {
+          id: candidate.id,
+          emailConfirmationTokenHash: tokenHash,
+          emailConfirmationExpiresAt: { gt: now },
+          role: { code: 'PARTICIPANT' },
+          emailConfirmedAt: null,
+          disabledAt: null,
+          OR: activeRegistration(now),
+        },
+        data: {
+          emailConfirmedAt: now,
+          emailConfirmationTokenHash: null,
+          emailConfirmationExpiresAt: null,
+          registrationExpiresAt: null,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+        },
+      });
+      if (updated.count !== 1)
+        throw new UnauthorizedException(CONFIRMATION_LINK_INVALID);
+      return tx.account.findUniqueOrThrow({
+        where: { id: candidate.id },
+        select: SESSION_FIELDS,
+      });
     });
-
-    if (
-      !participant ||
-      !participant.emailConfirmationExpiresAt ||
-      participant.emailConfirmationExpiresAt.getTime() < Date.now()
-    ) {
-      throw new UnauthorizedException(CONFIRMATION_LINK_INVALID);
-    }
-
-    const confirmed = await this.prisma.account.update({
-      where: { id: participant.id },
-      data: {
-        emailConfirmedAt: new Date(),
-        emailConfirmationTokenHash: null,
-        emailConfirmationExpiresAt: null,
-      },
-      select: SESSION_FIELDS,
-    });
-
-    // Mismo criterio que login: el correo queda confirmado, pero una cuenta
-    // desactivada por un supervisor no recibe sesión.
-    if (participant.disabledAt) {
-      throw new ForbiddenException(
-        'Tu cuenta está desactivada. Contacta al supervisor del estudio.',
-      );
-    }
-
     return this.session(confirmed);
   }
 
@@ -525,20 +726,23 @@ export class AuthService {
   /// disparar un envío de "confirma tu cuenta" hacia esa persona desde este
   /// endpoint público.
   async resendConfirmation(email: string): Promise<void> {
+    const emailLookup = [
+      { profile: { is: { emailHash: hashEmail(email, this.emailPepper) } } },
+      { profile: { is: { email } } },
+    ];
+    const now = new Date();
     const participants = await this.prisma.account.findMany({
       where: {
         role: { code: 'PARTICIPANT' },
-        OR: [
-          {
-            profile: { is: { emailHash: hashEmail(email, this.emailPepper) } },
-          },
-          { profile: { is: { email } } },
-        ],
+        disabledAt: null,
+        AND: [{ OR: emailLookup }, { OR: activeRegistration(now) }],
       },
       select: {
         id: true,
         profile: { select: { nombre: true } },
         emailConfirmedAt: true,
+        emailConfirmationTokenHash: true,
+        registrationExpiresAt: true,
       },
     });
 
@@ -547,21 +751,40 @@ export class AuthService {
         .filter((participant) => !participant.emailConfirmedAt)
         .map(async (participant) => {
           const token = randomBytes(RESET_TOKEN_BYTES).toString('base64url');
-          await this.prisma.account.update({
-            where: { id: participant.id },
-            data: {
-              emailConfirmationTokenHash: hashToken(token),
-              emailConfirmationExpiresAt: new Date(
-                Date.now() + EMAIL_CONFIRMATION_TTL_MS,
-              ),
-            },
-          });
+          const issuedAt = new Date();
+          try {
+            await this.prisma.account.update({
+              where: {
+                id: participant.id,
+                emailConfirmedAt: null,
+                disabledAt: null,
+                role: { code: 'PARTICIPANT' },
+                AND: [
+                  {
+                    emailConfirmationTokenHash:
+                      participant.emailConfirmationTokenHash,
+                  },
+                  { OR: emailLookup },
+                  { OR: activeRegistration(issuedAt) },
+                ],
+              },
+              data: {
+                emailConfirmationTokenHash: hashToken(token),
+                emailConfirmationExpiresAt: confirmationExpiry(
+                  issuedAt,
+                  participant.registrationExpiresAt,
+                ),
+              },
+            });
+          } catch (error) {
+            if (isMissingRecord(error)) return;
+            throw error;
+          }
 
           const name =
             decryptOptional(participant.profile?.nombre ?? null, this.piiKey) ??
             '';
-          const link = `${this.frontendOrigin}/confirmar-correo?token=${token}`;
-          await this.mail.sendEmailConfirmation(email, name, link);
+          await this.sendConfirmation(email, name, token);
         }),
     );
   }
@@ -570,6 +793,7 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: participant.id,
       seq: participant.studyParticipant?.seq ?? 0,
+      department: participant.studyParticipant?.department ?? null,
       role: participant.role.code,
       typ: 'access',
     };

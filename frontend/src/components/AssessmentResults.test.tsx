@@ -26,7 +26,11 @@ describe('AssessmentResults', () => {
 
   it('permite recuperar una carga fallida y consultar los resultados al reintentar', async () => {
     load.mockRejectedValueOnce(new Error('Servicio temporalmente indisponible.'))
-    load.mockResolvedValueOnce({ rows: [{ pseudonym: 'P001', version: 1, baselineMissing: false, pretest: response(0), posttest: response(3), improvement: 3 }], participantCount: 1, measurementCount: 2 })
+    load.mockResolvedValueOnce({
+      rows: [{ pseudonym: 'P001', department: null, version: 1, baselineMissing: false, pretest: response(0), posttest: response(3), improvement: 3 }],
+      participantCount: 1,
+      measurementCount: 2,
+    })
     render(<AssessmentResults />)
     expect(await screen.findByRole('alert')).toBeDefined()
     expect(screen.queryByRole('table')).toBeNull()
@@ -39,12 +43,12 @@ describe('AssessmentResults', () => {
 
   it('distingue pares, pendientes y falta de medición inicial sin inventar diferencias', async () => {
     const rows: AssessmentResult[] = [
-      { pseudonym: 'P001', version: 1, baselineMissing: false, pretest: response(7), posttest: response(7), improvement: 0 },
-      { pseudonym: 'P002', version: 1, baselineMissing: false, pretest: response(9), posttest: response(6), improvement: -3 },
-      { pseudonym: 'P003', version: 1, baselineMissing: false, pretest: response(8), posttest: null, improvement: null },
-      { pseudonym: 'P004', version: 1, baselineMissing: true, pretest: null, posttest: response(12), improvement: null },
-      { pseudonym: 'P005', version: 1, baselineMissing: false, pretest: null, posttest: null, improvement: null },
-      { pseudonym: 'P006', version: 1, baselineMissing: false, pretest: response(4), posttest: response(5), improvement: null },
+      { pseudonym: 'P001', department: null, version: 1, baselineMissing: false, pretest: response(7), posttest: response(7), improvement: 0 },
+      { pseudonym: 'P002', department: null, version: 1, baselineMissing: false, pretest: response(9), posttest: response(6), improvement: -3 },
+      { pseudonym: 'P003', department: null, version: 1, baselineMissing: false, pretest: response(8), posttest: null, improvement: null },
+      { pseudonym: 'P004', department: null, version: 1, baselineMissing: true, pretest: null, posttest: response(12), improvement: null },
+      { pseudonym: 'P005', department: null, version: 1, baselineMissing: false, pretest: null, posttest: null, improvement: null },
+      { pseudonym: 'P006', department: null, version: 1, baselineMissing: false, pretest: response(4), posttest: response(5), improvement: null },
     ]
     load.mockResolvedValue({ rows, participantCount: rows.length, measurementCount: rows.length * 2 })
     render(<AssessmentResults />)

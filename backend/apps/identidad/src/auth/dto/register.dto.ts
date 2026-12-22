@@ -1,13 +1,14 @@
 import {
   IsEmail,
+  IsIn,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { NormalizeEmail, TransformText } from '@comun';
+import { DEPARTMENTS, NormalizeEmail, TransformText } from '@comun';
 import { IsEcuadorianId } from '../../cedula/cedula';
-import { IsAllowedDomain } from '../dominios-correo';
+import { IsNonDisposableEmail } from '../disposable-email';
 
 /// Solo letras (con tildes y ñ) y espacios entre palabras, y ningún espacio
 /// como primer o último carácter, ni dos seguidos: eso es lo que distingue un
@@ -46,7 +47,7 @@ export class RegisterDto {
   apellido: string;
 
   @IsEmail({}, { message: 'El correo no tiene un formato válido.' })
-  @IsAllowedDomain()
+  @IsNonDisposableEmail()
   @MaxLength(120)
   @NormalizeEmail()
   email: string;
@@ -65,4 +66,7 @@ export class RegisterDto {
   @MaxLength(128)
   @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
   password: string;
+
+  @IsIn(DEPARTMENTS, { message: 'Elige el departamento al que perteneces.' })
+  department: string;
 }

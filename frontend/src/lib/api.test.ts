@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
+  changePendingEmail,
   confirmEmail,
   createRun,
   downloadCertificatePdf,
@@ -171,8 +172,8 @@ describe('api', () => {
     })
   })
 
-  it('register ya no arma sesión: devuelve solo el correo', async () => {
-    mockFetch({ json: () => Promise.resolve({ email: 'ana@correo.com' }) })
+  it('register devuelve la cuenta pendiente y el estado del envío', async () => {
+    mockFetch({ json: () => Promise.resolve({ email: 'ana@correo.com', emailSent: false }) })
 
     const result = await register({
       nombre: 'Ana',
@@ -180,9 +181,25 @@ describe('api', () => {
       email: 'ana@correo.com',
       cedula: '1710034065',
       password: 'ClaveSegura123!',
+      department: 'Biblioteca',
     })
 
-    expect(result).toEqual({ email: 'ana@correo.com' })
+    expect(result).toEqual({ email: 'ana@correo.com', emailSent: false })
+  })
+
+  it('changePendingEmail corrige el registro pendiente sin sesión', async () => {
+    setToken('t0ken')
+    const newEmail = 'ana@correo.com'
+    const fetchMock = mockFetch({ json: () => Promise.resolve({ email: newEmail, emailSent: true }) })
+    const change = { cedula: '1710034065', password: 'ClaveSegura123!', newEmail }
+
+    expect(await changePendingEmail(change)).toEqual({ email: newEmail, emailSent: true })
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('/auth/change-pending-email')
+    expect(init.method).toBe('POST')
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+    expect(JSON.parse(init.body as string)).toEqual(change)
   })
 
   it('confirmEmail manda el token, sin sesión (auth: false)', async () => {

@@ -340,7 +340,8 @@ a `identidad`, `/api/runs/*` a `entrenamiento`.
 | Método | Ruta | Servicio | Auth | Qué hace |
 |---|---|---|---|---|
 | `GET` | `/api/health` | ambos | — | Health check (Docker y CI). Nginx expone el de `identidad`. |
-| `POST` | `/api/auth/register` | identidad | — | `{ nombre, apellido, email, cedula, password }` → `{ email }`. Envía el enlace de confirmación. Máx. 5/min por correo. |
+| `POST` | `/api/auth/register` | identidad | — | `{ nombre, apellido, email, cedula, password }` → `{ email, emailSent }`. Crea un registro pendiente e intenta solicitar el envío del enlace. Máx. 5/min por correo. |
+| `POST` | `/api/auth/change-pending-email` | identidad | Cédula y contraseña de registro | `{ cedula, password, newEmail }` → `{ email, emailSent }`. Cambia el correo pendiente e invalida el enlace anterior. |
 | `POST` | `/api/auth/confirm-email` | identidad | token del enlace | `{ token }` → `{ accessToken, participant }` + cookie con el refresh token. |
 | `POST` | `/api/auth/login` | identidad | — | `{ email, password }` → `{ accessToken, participant }` + cookie con el refresh token. Máx. 5 intentos/min por correo. |
 | `POST` | `/api/auth/refresh` | identidad | cookie `mic-refresh-token` | Sin body: lee el refresh token de la cookie httpOnly. → nuevo `{ accessToken, participant }` + cookie rotada. Relee la cuenta de la base (rechaza si está desactivada). Máx. 20/min por sesión (hash de la cookie). |
@@ -370,6 +371,39 @@ a `identidad`, `/api/runs/*` a `entrenamiento`.
 | `GET` | `/api/certificados/verificar/:codigo` | identidad | — | Pública, 20/min por IP. → `{ valido, emitidoAt?, horas?, modulos? }`. Nunca el nombre (§7). |
 | `PATCH` | `/api/admin/certificados/:id/revocar` | identidad | JWT + rol `ADMIN` (supervisor) | Marca `revocadoAt`. Sin revocación automática por bajar de umbral (§11). |
 | `PATCH` | `/api/admin/certificados/:id/restaurar` | identidad | JWT + rol `ADMIN` (supervisor) | Limpia `revocadoAt` y devuelve 204 incluso si ya estaba vigente. Devuelve 404 si no existe. Conserva la emisión y la constancia de envío. |
+
+El registro público acepta direcciones de correo con formato válido, incluidos
+dominios propios. Identidad rechaza dominios temporales conocidos y sus
+subdominios antes de enviar el enlace de confirmación. La validación usa
+[una copia local](../backend/apps/identidad/src/auth/disposable-email-domains.json)
+de la lista CC0 de [disposable-email-domains, revisión del 15 de diciembre de 2026](https://github.com/disposable-email-domains/disposable-email-domains/blob/c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4/disposable_email_blocklist.conf).
+El backend bloquea además `hiding-post.com` de AdGuard Temp Mail en una lista local separada de la copia externa.
+Las altas administrativas de Tester siguen exigiendo `@espe.edu.ec`.
+
+La pantalla «Revisa tu correo» permite corregir la dirección de una cuenta
+pendiente usando la cédula y contraseña de registro. El enlace anterior deja
+de servir y el nuevo vence dentro de 24 horas, o al vencer la reserva si el
+plazo restante es menor. `emailSent` confirma que el proveedor aceptó la
+solicitud de envío. La persona confirma el acceso al buzón al abrir el enlace.
+Los registros nuevos reservan la cédula y el correo por siete días. Corregir
+la dirección o pedir otro enlace conserva el vencimiento de la reserva. Un
+registro nuevo puede reclamar datos de una reserva vencida. Las cuentas
+confirmadas conservan su flujo y las pendientes históricas sin vencimiento
+pueden corregir su correo sin quedar sujetas a la limpieza automática.
+
+Para actualizar la copia, descarga `disposable_email_blocklist.conf` de una
+revisión específica de la misma fuente y conviértela a un arreglo JSON con un
+dominio por línea. Desde la raíz del repositorio, con el archivo descargado en
+el directorio actual:
+
+```bash
+node -e 'const fs = require("node:fs"); const domains = fs.readFileSync(process.argv[1], "utf8").trim().split(/\r?\n/); fs.writeFileSync(process.argv[2], JSON.stringify(domains, null, 2) + "\n")' \
+  disposable_email_blocklist.conf backend/apps/identidad/src/auth/disposable-email-domains.json
+```
+
+Actualiza la fecha y el enlace a la revisión en esta sección. Revisa las altas
+y bajas de dominios antes de integrar el cambio y ejecuta las pruebas de
+`RegisterDto` desde `backend/`.
 
 ### 5.1 Contrato del token
 
@@ -517,7 +551,7 @@ en [`ThesisDiagrams/06-data-model.puml`](ThesisDiagrams/06-data-model.puml).
 | `Account` | `id` (TEXT, PK; conserva el ID previo), `roleId` (FK a `Role`), `passwordHash`, hashes y vencimientos de recuperación/confirmación, `tokenVersion`, `onboardingVistoAt`, `disabledAt`, `createdAt`. Guarda autenticación, sesión y estado de la cuenta, no PII. |
 | `AccountProfile` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`), `nombre`, `apellido`, `email` cifrados; `emailHash` y `cedulaHash` HMAC opcionales con índice único. Los campos personales se aíslan de credenciales y se descifran solo en identidad. |
 | `Role` | `id` (PK) y `code` único, limitado en la aplicación a `PARTICIPANT`, `ADMIN` y `TRAINER`. Es un catálogo, no un sistema configurable de permisos. Una fila de `Role` puede tener muchas cuentas. |
-| `StudyParticipant` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`) y `seq` (secuencia autogenerada y única). Solo los participantes del estudio tienen fila; `seq` permite producir el seudónimo. |
+| `StudyParticipant` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`) y `seq` (secuencia autogenerada y única), y `department?` (elegido al registrarse de la lista `DEPARTMENTS`; nulo en cuentas anteriores). Solo los participantes del estudio tienen fila; `seq` permite producir el seudónimo y ambos viajan en el JWT. |
 | `Certificate` | `id` (PK), `participantId` único sin FK a cuenta, `codigo` único, `horas`, `calificacion`, `emitidoAt`, `revocadoAt` y `certificadoEnviadoAt`. Conserva emisión y revocación en la misma entidad. El ID de participante puede quedar huérfano deliberadamente si se elimina la cuenta. |
 | `CertificateModule` | (`certificateId`, `module`) PK; `certificateId` FK a `Certificate` con cascada; `position` único por certificado para reconstruir el orden de `modulos`. |
 
@@ -527,7 +561,7 @@ en [`ThesisDiagrams/06-data-model.puml`](ThesisDiagrams/06-data-model.puml).
 |---|---|
 | `ScenarioRun` | `id` (PK), `participantId`, `participantSeq`, `scenarioId`, `version`, `outcome`, `score`, `endingId`, `durationMs`, `decisions` (JSONB), `startedAt`, `finishedAt`. Índices por participante/escenario/fecha de cierre y por escenario. Una fila representa una corrida y no referencia tablas de identidad. |
 | `ModuleReset` | `id` (PK), `participantId`, `module`, `createdAt`. Cada fila conserva un reinicio; índice por participante, módulo y fecha descendente. No borra corridas anteriores. |
-| `Assessment` | `id` (PK), `participantId`, `participantSeq`, `version`, `phase` (`PRE`/`POST`), `ageRange`, `gender`, `score`, `consentVersion?`, `consentAccepted?`, `submittedAt`. Única por participante, versión y fase. Las respuestas viven en `AssessmentAnswer`. |
+| `Assessment` | `id` (PK), `participantId`, `participantSeq`, `version`, `phase` (`PRE`/`POST`), `ageRange`, `gender`, `department?` (del JWT), `score`, `consentVersion?`, `consentAccepted?`, `submittedAt`. Única por participante, versión y fase. Las respuestas viven en `AssessmentAnswer`. Como la evaluación inicial es obligatoria antes de cualquier corrida, de aquí sale el departamento de las corridas y de la SUS en los resultados. |
 | `AssessmentAnswer` | (`assessmentId`, `questionId`) PK; `assessmentId` FK a `Assessment` con cascada; `answer` es la opción ordinal validada. `questionId` es el identificador estable de la pregunta en esa versión. |
 | `SusResponse` | `id` (PK), `participantId`, `participantSeq`, `version`, `score`, `submittedAt`. Única por participante y versión; índice por versión y seudónimo. Las respuestas viven en `SusAnswer`. |
 | `SusAnswer` | (`susResponseId`, `questionId`) PK; `susResponseId` FK a `SusResponse` con cascada; `answer` es una opción de 1 a 5. |
@@ -636,7 +670,7 @@ Reglas que **no se negocian**:
    error para correo inexistente y contraseña incorrecta, y compara siempre
    contra un hash señuelo, para no revelar quién está registrado.
 5. **Access token de expiración corta** (15 min por defecto) y sin datos
-   personales en el payload: solo el id, el seudónimo, el rol y `typ`. El
+   personales en el payload: solo el id, el seudónimo, el departamento, el rol y `typ`. El
    refresh token (12 h) solo lleva el id, y `identidad` relee rol y estado de
    la cuenta en la base cada vez que se usa (§5.1) — así el estudio puede
    durar varias horas sin pedir login de nuevo, sin alargar la ventana en la

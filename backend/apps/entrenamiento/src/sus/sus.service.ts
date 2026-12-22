@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/entrenamiento/client';
 import { pseudonym } from '@comun';
 import type { JwtPayload } from '@comun';
+import { departmentsByParticipant } from '../assessments/assessments.service';
 import { ASSESSMENT_VERSION } from '../assessments/questionnaire';
 import { ASSESSMENT_SCENARIOS } from '../assessments/scenario-cohort';
 import { PrismaService } from '../prisma/prisma.service';
@@ -91,17 +92,21 @@ export class SusService {
 
   async results(query?: DateRangeQueryDto) {
     const range = dateRange(query);
-    const responses = await this.prisma.susResponse.findMany({
-      where: {
-        version: SUS_VERSION,
-        ...(range ? { submittedAt: range } : {}),
-      },
-      orderBy: { participantSeq: 'asc' },
-      include: { answerRows: true },
-    });
+    const [responses, departments] = await Promise.all([
+      this.prisma.susResponse.findMany({
+        where: {
+          version: SUS_VERSION,
+          ...(range ? { submittedAt: range } : {}),
+        },
+        orderBy: { participantSeq: 'asc' },
+        include: { answerRows: true },
+      }),
+      departmentsByParticipant(this.prisma),
+    ]);
     return {
       rows: responses.map((response) => ({
         pseudonym: pseudonym(response.participantSeq),
+        department: departments.get(response.participantId) ?? null,
         version: response.version,
         answers: response.answerRows
           .slice()

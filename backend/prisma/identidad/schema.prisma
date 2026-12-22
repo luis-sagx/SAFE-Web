@@ -35,6 +35,7 @@ model Account {
   emailConfirmedAt           DateTime?
   emailConfirmationTokenHash String?   @unique
   emailConfirmationExpiresAt DateTime?
+  registrationExpiresAt      DateTime?
 
   tokenVersion      Int       @default(0)
   onboardingVistoAt DateTime?
@@ -72,8 +73,11 @@ model AccountProfile {
 /// Solo cuentas PARTICIPANT tienen secuencia de estudio. `accountId` reutiliza
 /// el ID de Account/Participant y se propaga en el JWT como `sub`.
 model StudyParticipant {
-  accountId String @id
-  seq       Int    @unique @default(autoincrement())
+  accountId  String  @id
+  seq        Int     @unique @default(autoincrement())
+  /// Vive aquí y no en `AccountProfile` porque es dato del estudio, no de
+  /// acceso: viaja en el JWT como `seq`. Nulo en cuentas anteriores al campo.
+  department String?
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

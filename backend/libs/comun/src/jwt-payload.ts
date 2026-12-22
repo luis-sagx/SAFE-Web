@@ -4,6 +4,9 @@
 export interface JwtPayload {
   sub: string;
   seq: number;
+  // Departamento elegido al registrarse, para el análisis por unidad. Opcional porque
+  // las cuentas anteriores al campo (y los tokens ya emitidos) no lo tienen.
+  department?: string | null;
   role: string;
   typ: 'access';
 }

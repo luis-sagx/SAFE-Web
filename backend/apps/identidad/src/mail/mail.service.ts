@@ -102,9 +102,8 @@ El enlace vence en 30 minutos.`;
     return true;
   }
 
-  /// Sin cola de reintento, mismo criterio que los otros dos: si Resend
-  /// falla, quien llama (AuthService.register) responde el mismo mensaje
-  /// genérico igual, y hay un botón de "reenviar" en el frontend.
+  /// El resultado indica si Resend aceptó el envío; el destinatario todavía
+  /// debe completar la confirmación.
   async sendEmailConfirmation(
     email: string,
     name: string,
@@ -114,13 +113,13 @@ El enlace vence en 30 minutos.`;
 
 Confirma tu correo aquí: ${confirmLink}
 
-El enlace vence en 24 horas. Si no creaste esta cuenta, ignora este correo.`;
+El enlace es válido hasta por 24 horas. Si no creaste esta cuenta, ignora este correo.`;
 
     const html = emailLayout(
       'Confirma tu correo',
       `<p>Hola ${name}, gracias por crear tu cuenta en SAFE-Web.</p>
 <p><a href="${confirmLink}" style="color:#006837;">Confirmar mi correo</a></p>
-<p>El enlace vence en 24 horas. Si no creaste esta cuenta, ignora este correo.</p>`,
+<p>El enlace es válido hasta por 24 horas. Si no creaste esta cuenta, ignora este correo.</p>`,
     );
 
     const { error } = await this.resend.emails.send({
@@ -132,9 +131,7 @@ El enlace vence en 24 horas. Si no creaste esta cuenta, ignora este correo.`;
     });
 
     if (error) {
-      this.logger.warn(
-        `No se pudo enviar la confirmación a ${email}: ${error.message}`,
-      );
+      this.logger.warn('Resend rechazó el envío de confirmación.');
       return false;
     }
 

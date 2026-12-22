@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { MailService } from '../apps/identidad/src/mail/mail.service';
@@ -44,6 +45,17 @@ describe('Autenticación (e2e)', () => {
     return mail.sendEmailConfirmation;
   }
 
+  function confirmationTokenFor(email: string): string {
+    const calls = sendEmailConfirmation().mock.calls as [
+      string,
+      string,
+      string,
+    ][];
+    const call = calls.findLast(([recipient]) => recipient === email);
+    if (!call) throw new Error('Falta el mensaje de confirmación de prueba.');
+    return tokenFromLink(call[2]);
+  }
+
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await cleanDatabase(prisma);
@@ -61,7 +73,7 @@ describe('Autenticación (e2e)', () => {
   });
 
   describe('POST /api/auth/register', () => {
-    it('crea el participante sin confirmar y solo devuelve el correo', async () => {
+    it('crea el participante sin confirmar y devuelve el estado del envío', async () => {
       sendEmailConfirmation().mockClear();
 
       const res = await server()
@@ -71,8 +83,9 @@ describe('Autenticación (e2e)', () => {
 
       // Ya no hay sesión inmediata: el contrato nuevo (issue #295) exige
       // confirmar el correo antes de poder iniciar sesión.
-      expect(responseBody<{ email: string }>(res)).toEqual({
+      expect(responseBody<{ email: string; emailSent: boolean }>(res)).toEqual({
         email: 'maria.alta@espe.edu.ec',
+        emailSent: true,
       });
 
       // El intento de notificar es la prueba de que la cuenta se creó de
@@ -90,6 +103,26 @@ describe('Autenticación (e2e)', () => {
         include: { profile: true },
       });
       expect(saved?.emailConfirmedAt).toBeNull();
+    });
+
+    it('informa el fallo de envío y aun así permite corregir el correo', async () => {
+      const data = registrationData('envio-fallido');
+      const newEmail = 'corregido-fallo@miempresa.com';
+      sendEmailConfirmation().mockResolvedValueOnce(false);
+
+      const res = await server()
+        .post('/api/auth/register')
+        .send(data)
+        .expect(201);
+      expect(responseBody<{ email: string; emailSent: boolean }>(res)).toEqual({
+        email: data.email,
+        emailSent: false,
+      });
+
+      await server()
+        .post('/api/auth/change-pending-email')
+        .send({ cedula: data.cedula, password: data.password, newEmail })
+        .expect(200, { email: newEmail, emailSent: true });
     });
 
     it('no devuelve el hash de la contraseña, el seudónimo ni la cédula', async () => {
@@ -234,6 +267,38 @@ describe('Autenticación (e2e)', () => {
       await server()
         .post('/api/auth/confirm-email')
         .send({ token: tokenFromLink(link) })
+        .expect(200);
+    });
+
+    it('permite reutilizar la cédula tras vencer una reserva nueva', async () => {
+      const data = registrationData('reserva-vencida');
+      await server().post('/api/auth/register').send(data).expect(201);
+      const oldToken = confirmationTokenFor(data.email);
+      const emailConfirmationTokenHash = createHash('sha256')
+        .update(oldToken)
+        .digest('hex');
+      const expired = await prisma.account.update({
+        where: { emailConfirmationTokenHash },
+        data: { registrationExpiresAt: new Date(0) },
+      });
+
+      await server()
+        .post('/api/auth/confirm-email')
+        .send({ token: oldToken })
+        .expect(401);
+
+      const email = 'nueva-reserva@miempresa.com';
+      await server()
+        .post('/api/auth/register')
+        .send({ ...data, email })
+        .expect(201, { email, emailSent: true });
+      expect(
+        await prisma.account.findUnique({ where: { id: expired.id } }),
+      ).toBeNull();
+
+      await server()
+        .post('/api/auth/confirm-email')
+        .send({ token: confirmationTokenFor(email) })
         .expect(200);
     });
 
@@ -693,14 +758,67 @@ describe('Autenticación (e2e)', () => {
     });
   });
 
+  describe('POST /api/auth/change-pending-email', () => {
+    it('corrige el correo sin haber recibido el primer enlace', async () => {
+      const data = registrationData('correo-mal-escrito');
+      const newEmail = 'correo-corregido@miempresa.com';
+      await server().post('/api/auth/register').send(data).expect(201);
+      const oldToken = confirmationTokenFor(data.email);
+
+      await server()
+        .post('/api/auth/change-pending-email')
+        .send({ cedula: data.cedula, password: data.password, newEmail })
+        .expect(200, { email: newEmail, emailSent: true });
+
+      await server()
+        .post('/api/auth/confirm-email')
+        .send({ token: oldToken })
+        .expect(401);
+      await server()
+        .post('/api/auth/confirm-email')
+        .send({ token: confirmationTokenFor(newEmail) })
+        .expect(200);
+
+      const login = await server()
+        .post('/api/auth/login')
+        .send({ email: newEmail, password: data.password })
+        .expect(200);
+      expect(responseBody<SessionBody>(login).participant.email).toBe(newEmail);
+    });
+
+    it('impide corregir con una clave incorrecta o tras confirmar', async () => {
+      const pending = registrationData('correo-clave-incorrecta');
+      const newEmail = 'correo-no-autorizado@miempresa.com';
+      await server().post('/api/auth/register').send(pending).expect(201);
+      const { datos: confirmed } = await registerConfirmedSession(
+        app,
+        'correo-ya-confirmado',
+      );
+      sendEmailConfirmation().mockClear();
+
+      const wrongPassword = await server()
+        .post('/api/auth/change-pending-email')
+        .send({ cedula: pending.cedula, password: PASSWORD_INVALID, newEmail })
+        .expect(401);
+      const alreadyConfirmed = await server()
+        .post('/api/auth/change-pending-email')
+        .send({
+          cedula: confirmed.cedula,
+          password: confirmed.password,
+          newEmail,
+        })
+        .expect(401);
+
+      expect(responseBody<ErrorBody>(wrongPassword).message).toBe(
+        responseBody<ErrorBody>(alreadyConfirmed).message,
+      );
+      expect(sendEmailConfirmation()).not.toHaveBeenCalled();
+    });
+  });
+
   describe('POST /api/auth/forgot-password', () => {
     beforeAll(async () => {
-      // forgotPassword no exige el correo confirmado (issue #295 no lo
-      // cambió): un registro sin confirmar basta para este bloque.
-      await server()
-        .post('/api/auth/register')
-        .send(registrationData('olvido'))
-        .expect(201);
+      await registerConfirmedSession(app, 'olvido');
     });
 
     it('con una cuenta real, responde 204 y manda el correo con un enlace', async () => {
@@ -725,6 +843,19 @@ describe('Autenticación (e2e)', () => {
       await server()
         .post('/api/auth/forgot-password')
         .send({ email: 'nadie-registrado@ejemplo.ec' })
+        .expect(204);
+
+      expect(sendPasswordReset()).not.toHaveBeenCalled();
+    });
+
+    it('responde 204 sin emitir un enlace para un participante pendiente', async () => {
+      const data = registrationData('olvido-sin-confirmar');
+      await server().post('/api/auth/register').send(data).expect(201);
+      sendPasswordReset().mockClear();
+
+      await server()
+        .post('/api/auth/forgot-password')
+        .send({ email: data.email })
         .expect(204);
 
       expect(sendPasswordReset()).not.toHaveBeenCalled();
@@ -804,14 +935,11 @@ describe('Autenticación (e2e)', () => {
     });
 
     it('rechaza una contraseña que no cumple la política', async () => {
-      const data = registrationData('reset-debil');
-      // La política de reset-password no depende de que el correo esté
-      // confirmado: forgotPassword tampoco lo exige.
-      await server().post('/api/auth/register').send(data).expect(201);
+      const { datos } = await registerConfirmedSession(app, 'reset-debil');
       sendPasswordReset().mockClear();
       await server()
         .post('/api/auth/forgot-password')
-        .send({ email: data.email })
+        .send({ email: datos.email })
         .expect(204);
       const [, , link] = sendPasswordReset().mock.calls[0] as [
         string,

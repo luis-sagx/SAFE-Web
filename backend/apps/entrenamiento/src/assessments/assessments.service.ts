@@ -9,6 +9,27 @@ import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
 import { dateRange } from '../common/date-range';
 import type { DateRangeQueryDto } from '../common/date-range-query.dto';
 
+type DepartmentRow = { participantId: string; department: string | null };
+
+/// La evaluación inicial puede ser de una cuenta anterior al campo y la final no.
+function departmentOf(rows: DepartmentRow[]): string | null {
+  return rows.find((row) => row.department)?.department ?? null;
+}
+
+/// Corridas y SUS no guardan el departamento: lo toman de las evaluaciones.
+export async function departmentsByParticipant(
+  prisma: PrismaService,
+): Promise<Map<string, string>> {
+  const rows = await prisma.assessment.findMany({
+    where: { department: { not: null } },
+    select: { participantId: true, department: true },
+  });
+  const departments = new Map<string, string>();
+  for (const row of rows)
+    if (row.department) departments.set(row.participantId, row.department);
+  return departments;
+}
+
 @Injectable()
 export class AssessmentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -60,6 +81,7 @@ export class AssessmentsService {
           phase: dto.phase,
           ageRange: dto.ageRange,
           gender: dto.gender,
+          department: participant.department ?? null,
           answerRows: {
             create: dto.answers.map((answer, index) => ({
               questionId: index + 1,
@@ -131,6 +153,7 @@ export class AssessmentsService {
         return {
           pseudonym: pseudonym(seq),
           version: ASSESSMENT_VERSION,
+          department: departmentOf(rows),
           baselineMissing: !pretest,
           pretest,
           posttest,

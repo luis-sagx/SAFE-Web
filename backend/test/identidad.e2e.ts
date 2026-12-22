@@ -135,6 +135,7 @@ export function registrationData(suffix: string) {
     email: `maria.${suffix}@espe.edu.ec`,
     cedula: ecuadorianIdOfTest(),
     password: PASSWORD_TEST,
+    department: 'Biblioteca',
   };
 }
 

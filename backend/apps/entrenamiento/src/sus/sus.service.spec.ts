@@ -47,6 +47,10 @@ function fixture({
     },
     assessment: {
       findUnique: () => Promise.resolve(posttest ? { id: 'posttest' } : null),
+      findMany: () =>
+        Promise.resolve([
+          { participantId: 'private-id', department: 'Biblioteca' },
+        ]),
     },
   } as unknown as PrismaService;
   return { service: new SusService(prisma), rows };
@@ -142,7 +146,15 @@ describe('Encuesta SUS', () => {
 
     const results = await service.results();
     expect(results).toEqual({
-      rows: [{ pseudonym: 'P007', version: SUS_VERSION, answers, score: 85 }],
+      rows: [
+        {
+          pseudonym: 'P007',
+          department: 'Biblioteca',
+          version: SUS_VERSION,
+          answers,
+          score: 85,
+        },
+      ],
       participantCount: 1,
       responseCount: 1,
     });

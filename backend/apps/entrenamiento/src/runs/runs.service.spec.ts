@@ -74,6 +74,8 @@ function serviceWith(
     assessment: {
       findUnique: () =>
         Promise.resolve(gates.posttest === false ? null : { id: 'posttest' }),
+      findMany: () =>
+        Promise.resolve([{ participantId: 'p-7', department: 'Biblioteca' }]),
     },
     susResponse: {
       findUnique: () =>
@@ -86,6 +88,7 @@ function serviceWith(
 
 function runFixture(overrides: Record<string, unknown> = {}) {
   return {
+    participantId: 'p-7',
     participantSeq: 7,
     scenarioId: 'phishing/factura-sri',
     version: 1,
@@ -105,6 +108,7 @@ describe('RunsService.resultados', () => {
 
     expect(row).toEqual({
       seudonimo: 'P007',
+      department: 'Biblioteca',
       scenarioId: 'phishing/factura-sri',
       version: 1,
       outcome: 'CORRECTO',

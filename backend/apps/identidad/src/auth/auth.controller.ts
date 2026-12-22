@@ -9,7 +9,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import {
@@ -18,7 +18,8 @@ import {
   JwtAuthGuard,
   type JwtPayload,
 } from '@comun';
-import { AuthService } from './auth.service';
+import { AuthService, type RegistrationEmailResult } from './auth.service';
+import { ChangePendingEmailDto } from './dto/change-pending-email.dto';
 import { ConfirmEmailDto } from './dto/confirm-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -46,6 +47,17 @@ const COOKIE_OPTIONS: CookieOptions = {
 /// Por correo y no por IP: un aula entera sale por la misma IP pública
 /// (ver emailTracker). El techo por IP lo pone nginx.
 const PER_EMAIL = { limit: 5, ttl: 60_000, getTracker: emailTracker };
+
+const correctionTrackerKey = randomBytes(32);
+
+function pendingEmailTracker(req: { body?: unknown; ip?: string }): string {
+  const value = (req.body as { cedula?: unknown } | undefined)?.cedula;
+  const cedula = typeof value === 'string' ? value.replace(/[\s.-]/g, '') : '';
+  if (!/^\d{10}$/.test(cedula)) return `ip:${req.ip}`;
+  return `pending:${createHmac('sha256', correctionTrackerKey)
+    .update(cedula)
+    .digest('hex')}`;
+}
 
 /// Para rutas con un token de un solo uso: adivinarlo es inviable, así que
 /// el límite por IP puede ser holgado y no bloquea a un aula que confirma su
@@ -84,8 +96,19 @@ export class AuthController {
   /// Límite contra registro automatizado: 5 intentos por minuto y por correo.
   @Throttle({ default: PER_EMAIL })
   @Post('register')
-  async register(@Body() dto: RegisterDto): Promise<{ email: string }> {
+  async register(@Body() dto: RegisterDto): Promise<RegistrationEmailResult> {
     return this.auth.register(dto);
+  }
+
+  @Throttle({
+    default: { limit: 5, ttl: 60_000, getTracker: pendingEmailTracker },
+  })
+  @HttpCode(200)
+  @Post('change-pending-email')
+  async changePendingEmail(
+    @Body() dto: ChangePendingEmailDto,
+  ): Promise<RegistrationEmailResult> {
+    return this.auth.changePendingEmail(dto);
   }
 
   /// Límite estricto contra fuerza bruta (OWASP Authentication):
