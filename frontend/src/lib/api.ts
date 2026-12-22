@@ -580,6 +580,12 @@ export interface AssessmentResult {
   improvement: number | null
 }
 
+export interface AssessmentResults {
+  rows: AssessmentResult[]
+  participantCount: number
+  measurementCount: number
+}
+
 export interface SusStatus {
   version: number
   available: boolean
@@ -598,6 +604,12 @@ export interface SusResult {
   score: number
 }
 
+export interface SusResults {
+  rows: SusResult[]
+  participantCount: number
+  responseCount: number
+}
+
 export function fetchAssessmentStatus(): Promise<AssessmentStatus> {
   return request<AssessmentStatus>('/assessments/status')
 }
@@ -610,8 +622,16 @@ export function submitAssessment(payload: AssessmentPayload): Promise<Assessment
   return request<AssessmentStatus>('/assessments', { method: 'POST', body: payload })
 }
 
-export function fetchAssessmentResults(): Promise<AssessmentResult[]> {
-  return request<AssessmentResult[]>('/assessments/results')
+function resultsQuery(from?: string, to?: string): string {
+  const params = new URLSearchParams()
+  if (from) params.set('desde', from)
+  if (to) params.set('hasta', to)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export function fetchAssessmentResults(from?: string, to?: string): Promise<AssessmentResults> {
+  return request<AssessmentResults>(`/assessments/results${resultsQuery(from, to)}`)
 }
 
 export function fetchSusStatus(): Promise<SusStatus> {
@@ -622,6 +642,6 @@ export function submitSusSurvey(payload: SusPayload): Promise<SusStatus> {
   return request<SusStatus>('/sus', { method: 'POST', body: payload })
 }
 
-export function fetchSusResults(): Promise<SusResult[]> {
-  return request<SusResult[]>('/sus/results')
+export function fetchSusResults(from?: string, to?: string): Promise<SusResults> {
+  return request<SusResults>(`/sus/results${resultsQuery(from, to)}`)
 }

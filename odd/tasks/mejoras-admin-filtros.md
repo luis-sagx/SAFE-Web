@@ -10,20 +10,20 @@ Restricciones: UI y mensajes en español, identificadores nuevos en inglés, hor
 
 TDD: desactivado. Fuente observada: no se encontró una configuración activa de sesión/proyecto y `odd/tasks/mejoras-ui-y-confidencialidad.md` registra TDD off. Runners conocidos: Vitest `pnpm test` en frontend, Jest `pnpm test` y E2E `pnpm test:e2e` en backend.
 
-RDD: disabled/unmanaged. No existe herramienta nativa `gentle-ai` en este entorno. Estrategia de entrega: `single-pr`, por indicación del usuario. Una sola rama local `feat/admin-fecha-filtros` parte de `espe-ciso`; el usuario creará la PR. Previsión de cambios autorales revisada tras T1: alrededor de 438 líneas antes del frontend.
+RDD: disabled/unmanaged. No existe herramienta nativa `gentle-ai` en este entorno. Estrategia de entrega: `single-pr`, por indicación del usuario. Una sola rama local `feat/admin-fecha-filtros` parte de `espe-ciso`; el usuario creará la PR. Límites de slice: T1 `9db3d4d`, T2 pendiente y T3 pendiente. Previsión de cambios autorales revisada tras T2: alrededor de 650 líneas.
 
 Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro archivos y la implementación cruza al menos el backend de entrenamiento, tipos/utilidades CSV y componentes frontend; aplica el trigger de mapeo y de escritor de AGENTS.md. El worker debe leer este documento antes de escribir.
 
 ## Tareas
 
 - [x] T1 — Agregar filtros inclusivos de fecha para Evaluaciones y SUS en el backend, con límites `America/Guayaquil`, selección de pares completos en Evaluaciones y conteos seguros. Evidencia: `pnpm lint:ci` y `pnpm build` en `backend/` aprobados; contrato sin `submittedAt`; pruebas no ejecutadas ni agregadas según instrucción. Ruta delegada, trigger escritor por cuatro archivos no triviales.
-- [ ] T2 — Implementar rangos compactos, contadores y exportación alineada en Evaluaciones, SUS y Resultados, incluyendo estados de rango invertido y abierto. Evidencia: typecheck/lint/build frontend; pruebas de interfaz existentes no ejecutadas. Ruta delegada, trigger escritor por cinco archivos no triviales.
-- [ ] T3 — Reducir separación vertical de tabs y añadir ordenamiento accesible en Participantes por nombre, correo, estado y certificado. Evidencia: typecheck/lint/build frontend; no ordenar ni mostrar alta ni seudónimo. Ruta delegada junto a T2 para conservar un escritor.
+- [x] T2 — Implementar rangos compactos, contadores y exportación alineada en Evaluaciones, SUS y Resultados, incluyendo estados de rango invertido y abierto. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. Ruta delegada, trigger escritor por cinco archivos no triviales.
+- [x] T3 — Reducir separación vertical de tabs y añadir ordenamiento accesible en Participantes por nombre, correo, estado y certificado. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. La fecha de alta y el seudónimo siguen fuera de la tabla. Ruta delegada junto a T2 para conservar un escritor.
 
 ## Progreso y siguiente paso
 
 - Diseño creado y revisado. El usuario pidió implementar y aclaró hora ecuatoriana.
 - El espejo Engram está pendiente: `engram context` falló porque `/home/luissagnay/.engram/.instance-id.lock` requiere escritura fuera de raíces permitidas y la red del contenedor no resolvió GitHub.
-- Commit T1 pendiente de registrar al cerrar la unidad. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
+- T1 quedó registrado en `9db3d4d`. T2 y T3 tienen sus cambios y checks completos, commits pendientes porque el sandbox impide crear `.git/index.lock`. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
 - Rama solicitada creada desde `espe-ciso`: `feat/admin-fecha-filtros`.
-- Siguiente paso: implementar T2 y T3, actualizar evidencias/commits y sincronizar Engram cuando esté disponible.
+- Siguiente paso: registrar T2 y T3 cuando la escritura del índice Git esté disponible, luego sincronizar Engram.
