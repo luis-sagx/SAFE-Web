@@ -5,13 +5,15 @@
 Compactar la navegación y los controles del panel para que el supervisor pueda
 revisar y exportar los datos del estudio con menos espacio desperdiciado. Añadir
 ordenamiento seguro a Participantes y filtros por fecha a las vistas cuyos datos
-se pueden filtrar sin relacionar identidades personales con seudónimos.
+se mantienen sin campos de identidad. La tabla de Participantes muestra
+`Account.createdAt` por autorización expresa del usuario el 2026-12-22; el
+seudónimo no forma parte de esa respuesta.
 
 ## Alcance y criterios de aceptación
 
 - Reducir el espacio vertical entre el encabezado, las pestañas y el contenido.
-- En Participantes, permitir ordenar por nombre, correo, estado y estado del
-  certificado. No mostrar ni ordenar por fecha de alta.
+- En Participantes, mostrar la fecha de creación de la cuenta con día, mes y año
+  en hora de Ecuador, sin hora del día. Permitir ordenar también por esa fecha.
 - En Evaluaciones, Encuesta SUS y Resultados, añadir un rango de fechas compacto.
 - Resultados filtra en el cliente por fecha de finalización (`finishedAt`). El
   CSV contiene las mismas corridas que quedan visibles tras aplicar módulo y
@@ -29,9 +31,6 @@ se pueden filtrar sin relacionar identidades personales con seudónimos.
 
 ## Fuera de alcance
 
-- Filtro de fecha en Participantes: la fecha de alta permitiría correlacionar el
-  orden de registro con seudónimos. La regla de privacidad del proyecto prohíbe
-  exponerla junto a identidad o usar el orden de registro en la tabla.
 - Cambios en la base de datos, nuevas columnas o migraciones.
 - Incluir `submittedAt` en las respuestas JSON o CSV administrativas de
   Evaluaciones y SUS.
@@ -79,15 +78,20 @@ se pueden filtrar sin relacionar identidades personales con seudónimos.
 
 - En Resultados, el rango convive con el filtro de módulo. En las tres vistas,
   cambiar cualquier filtro actualiza tabla, contadores y CSV al mismo tiempo.
-- En Participantes, ordenar por una columna alterna ascendente/descendente; el
-  nombre es el orden inicial. El ordenamiento se hace solo sobre la lista ya
-  descargada y no añade llamadas API.
+- En Participantes, ordenar por nombre, correo, estado, certificado o fecha de
+  creación, alternando ascendente/descendente. El nombre es el orden inicial.
+  El ordenamiento se hace solo sobre la lista ya descargada y no añade llamadas
+  API. La fecha de creación se muestra en la tabla por autorización expresa del
+  usuario del 2026-12-22; el seudónimo permanece ausente.
 
 ## Límites de datos y privacidad
 
-- `Account.createdAt` existe, pero no se devolverá en Participantes ni se usará
-  para ordenar: la secuencia de alta corresponde al orden seudonimizado del
-  estudio. La fecha del certificado no sustituye una fecha de alta.
+- `Account.createdAt` ya existe. Por indicación explícita del usuario el
+  endpoint administrativo de cuentas lo devolverá como ISO y la interfaz lo
+  presentará con formato `es-EC`, zona `America/Guayaquil`, día, mes y año.
+  Esta nueva columna permite correlacionar identidades con el orden de registro
+  y los seudónimos del estudio, una restricción de privacidad del diseño
+  original que el usuario decidió cambiar el 2026-12-22.
 - `Assessment.submittedAt` y `SusResponse.submittedAt` existen ya en los
   esquemas. Se usan para filtrar dentro de entrenamiento y no se agregan a las
   respuestas administrativas.

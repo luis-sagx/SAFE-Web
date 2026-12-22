@@ -30,5 +30,6 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 - El usuario corrigió el alcance de privacidad y autorizó mostrar la fecha de alta el 2026-12-22. Se reabrió el documento para registrar T4.
 - El usuario señaló que los controles de Evaluaciones se alinean a la izquierda al envolver. T2 se reabrió para llevar ese grupo a la derecha como en SUS.
 - T2 quedó corregida con `ml-auto`; las comprobaciones frontend pasaron. La alineación y su cierre quedan registrados en un commit aparte.
+- Commit de cierre T2: `30404ed` (`fix(admin): alinear filtros de evaluaciones`).
 - T4 agrega `Account.createdAt` sin tocar el esquema, renderiza y ordena la fecha en hora de Ecuador, y adapta fixtures existentes. Los checks de backend y frontend pasaron; suites no ejecutadas.
 - Siguiente paso: registrar los commits separados de T2 y T4, luego sincronizar Engram cuando el directorio de instancia esté disponible.

@@ -71,6 +71,7 @@
 - [x] Keep the assessment date/export group right-aligned when it wraps to a new line, matching the SUS toolbar with `ml-auto`.
 - [x] Run `pnpm typecheck`, `pnpm lint`, and `pnpm build` from `frontend/`.
 - [x] Commit del trabajo de T2 y T3 junto en `666dc3f` (`feat(admin): filtrar y ordenar panel`). Los cambios comparten `Admin.tsx` y pasaron el conjunto de comprobaciones frontend.
+- [x] Cerrar la alineación de Evaluaciones y repetir checks frontend en `30404ed` (`fix(admin): alinear filtros de evaluaciones`).
 
 ### Task 3: Espaciado y ordenamiento de Participantes
 

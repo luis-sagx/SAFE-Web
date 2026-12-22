@@ -28,6 +28,7 @@ vi.mock('../components/AppHeader', () => ({ default: () => <header>SAFE-Web</hea
 
 const ANA: AdminParticipant = {
   id: 'a1',
+  createdAt: '2026-09-01T10:00:00.000Z',
   nombre: 'Ana',
   apellido: 'Paz',
   email: 'ana@example.com',
