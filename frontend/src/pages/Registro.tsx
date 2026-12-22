@@ -2,6 +2,7 @@ import { Check, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import AuthLayout from "../components/AuthLayout";
+import { DEPARTMENTS } from "../data/departments";
 import Field from "../components/Campo";
 import LoadingScreen from "../components/PantallaCarga";
 import { useAuth } from "../context/AuthContext";
@@ -18,6 +19,8 @@ function Registration() {
   const [email, setEmail] = useState("");
   const [ecuadorianId, setEcuadorianId] = useState("");
   const [password, setPassword] = useState("");
+  const [department, setDepartment] = useState("");
+  const [departmentTouched, setDepartmentTouched] = useState(false);
   const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [error, setError] = useState("");
   const [registrationConflict, setRegistrationConflict] = useState(false);
@@ -65,6 +68,10 @@ function Registration() {
   const emailError =
     emailTouched && email.length > 0 && !emailFormatIsValid
       ? "El correo no tiene un formato válido."
+      : undefined;
+  const departmentError =
+    departmentTouched && !department
+      ? "Elige el departamento al que perteneces."
       : undefined;
 
   // Misma política que `register.dto.ts`: 8 caracteres, una mayúscula, un
@@ -159,6 +166,12 @@ function Registration() {
       return;
     }
 
+    if (!department) {
+      setDepartmentTouched(true);
+      document.getElementById("departamento")?.focus();
+      return;
+    }
+
     if (!PASSWORD_POLICY.test(password)) {
       setPasswordTouched(true);
       setError(
@@ -183,6 +196,7 @@ function Registration() {
         email,
         cedula: normalizedEcuadorianId,
         password,
+        department,
       });
       void navigate("/revisa-tu-correo", { state: { email: pendingEmail, emailSent } });
     } catch (submitError) {
@@ -268,6 +282,40 @@ function Registration() {
           maxLength={120}
           error={emailError}
         />
+        <div>
+          <label htmlFor="departamento" className="block text-sm font-medium text-ink">
+            Departamento
+          </label>
+          <select
+            id="departamento"
+            name="departamento"
+            value={department}
+            onChange={(event) => setDepartment(event.target.value)}
+            onBlur={() => setDepartmentTouched(true)}
+            required
+            aria-invalid={departmentError ? true : undefined}
+            aria-describedby={departmentError ? "departamento-error" : undefined}
+            className={`mt-1.5 h-11 w-full rounded-md border bg-surface px-4 text-base text-ink focus:outline-none focus:ring-1 ${
+              departmentError
+                ? "border-danger focus:border-danger focus:ring-danger"
+                : "border-border-control focus:border-ink focus:ring-ink"
+            }`}
+          >
+            <option value="" disabled>
+              Elige tu departamento
+            </option>
+            {DEPARTMENTS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          {departmentError && (
+            <p id="departamento-error" role="alert" className="mt-1 text-sm text-danger">
+              {departmentError}
+            </p>
+          )}
+        </div>
         <div>
           <Field
             id="password"

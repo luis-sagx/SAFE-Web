@@ -9,6 +9,7 @@ function validate(overrides: Record<string, unknown>) {
     email: 'ana@espe.edu.ec',
     cedula: '1710034065',
     password: 'Contraseña-larga1!',
+    department: 'Biblioteca',
   };
   const dto = plainToInstance(RegisterDto, { ...base, ...overrides });
   return validateSync(dto).map((e) => e.property);
@@ -134,5 +135,16 @@ describe('RegisterDto.nombre / apellido: caracteres permitidos', () => {
 
   it('rechaza separadores repetidos, como un espacio doble', () => {
     expect(validate({ nombre: 'Ana  María' })).toContain('nombre');
+  });
+});
+
+describe('RegisterDto.department', () => {
+  it('acepta un departamento de la lista', () => {
+    expect(validate({ department: 'Bienestar Estudiantil' })).toEqual([]);
+  });
+
+  it('rechaza un departamento ausente o fuera de la lista', () => {
+    expect(validate({ department: undefined })).toContain('department');
+    expect(validate({ department: 'Inventado' })).toContain('department');
   });
 });

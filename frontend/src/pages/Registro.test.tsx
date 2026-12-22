@@ -18,11 +18,12 @@ vi.mock('react-router', async () => {
   return { ...actual, useNavigate: () => navigateMock }
 })
 
-function fillValidForm(email = 'ana@espe.edu.ec') {
+function fillValidForm(email = 'ana@espe.edu.ec', department = 'Biblioteca') {
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana' } })
   fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Pérez' } })
   fireEvent.change(screen.getByLabelText('Cédula'), { target: { value: '1710034065' } })
   fireEvent.change(screen.getByLabelText('Correo'), { target: { value: email } })
+  fireEvent.change(screen.getByLabelText('Departamento'), { target: { value: department } })
   fireEvent.change(screen.getByLabelText('Contraseña'), {
     target: { value: 'ClaveSegura123!' },
   })
@@ -32,6 +33,39 @@ function fillValidForm(email = 'ana@espe.edu.ec') {
 describe('Registro', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('envía el departamento elegido', () => {
+    const register = vi.fn().mockResolvedValue({ email: 'ana@espe.edu.ec', emailSent: true })
+    useAuthMock.mockReturnValue({ isAuthenticated: false, loading: false, register })
+    render(
+      <BrowserRouter>
+        <Registration />
+      </BrowserRouter>,
+    )
+
+    fillValidForm('ana@espe.edu.ec', 'Bienestar Estudiantil')
+    fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
+
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({ department: 'Bienestar Estudiantil' }),
+    )
+  })
+
+  it('sin departamento no envía y avisa debajo del campo', () => {
+    const register = vi.fn()
+    useAuthMock.mockReturnValue({ isAuthenticated: false, loading: false, register })
+    render(
+      <BrowserRouter>
+        <Registration />
+      </BrowserRouter>,
+    )
+
+    fillValidForm('ana@espe.edu.ec', '')
+    fireEvent.click(screen.getByRole('button', { name: /crear cuenta/i }))
+
+    expect(register).not.toHaveBeenCalled()
+    expect(screen.getByText('Elige el departamento al que perteneces.')).toBeDefined()
   })
 
   it('tras registrarse, navega a /revisa-tu-correo con el correo en el state', async () => {

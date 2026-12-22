@@ -155,6 +155,21 @@ describe('Evaluaciones del estudio', () => {
       consentVersion: '2026-10-14',
     });
   });
+  it('guarda el departamento del token, o nulo si el token no lo trae', async () => {
+    const { service, rows } = fixture();
+    await service.create({ ...participant, department: 'Biblioteca' }, dto);
+    expect(rows[0]).toMatchObject({ department: 'Biblioteca' });
+    const legacy = fixture();
+    await legacy.service.create(participant, dto);
+    expect(legacy.rows[0]).toMatchObject({ department: null });
+  });
+  it('exporta el departamento de cualquiera de las dos fases', async () => {
+    const { service, rows } = fixture({ phases: ['PRE', 'POST'] });
+    Object.assign(rows[1], { department: 'Biblioteca' });
+    expect(await service.results()).toMatchObject([
+      { pseudonym: 'P007', department: 'Biblioteca' },
+    ]);
+  });
   it('exporta pares con cambio y sin identificador interno', async () => {
     const { service, rows } = fixture({ phases: ['PRE', 'POST'] });
     rows[0].answerRows = correct.map((answer, index) => ({

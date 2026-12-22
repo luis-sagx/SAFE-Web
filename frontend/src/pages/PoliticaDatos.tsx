@@ -5,7 +5,7 @@ import { CONTACTS, DEGREE, INSTITUTION, PROJECT_TITLE } from "../data/project";
 
 // Fecha fija de la versión vigente: se cambia a mano al editar el texto.
 // Nunca `new Date()`: la política no cambia sola cada día.
-const LAST_UPDATED = "14 de octubre de 2026";
+const LAST_UPDATED = "21 de diciembre de 2026";
 
 interface DataItem {
   data: string;
@@ -31,6 +31,13 @@ const COLLECTED_DATA: DataItem[] = [
     purpose: "Evitar que una misma persona cree dos cuentas.",
     storage:
       "No se guarda. Se valida al registrarte y solo queda un código derivado (HMAC-SHA256 con clave secreta) del que no se puede reconstruir la cédula.",
+  },
+  {
+    data: "Departamento",
+    purpose:
+      "Comparar los resultados del estudio entre las unidades de la institución.",
+    storage:
+      "Lo eliges de una lista al registrarte. Se guarda con tu seudónimo, separado de tu nombre, correo y cédula, y solo se publica en resultados agregados.",
   },
   {
     data: "Contraseña",
@@ -457,7 +464,8 @@ export default function DataPolicy() {
         <Bullets>
           <li>
             Pedimos nombre, apellido, correo y cédula solo para darte acceso y
-            emitir tu certificado.
+            emitir tu certificado, y tu departamento para comparar resultados
+            entre unidades.
           </li>
           <li>
             Tu cédula no se guarda, y tu nombre y correo se almacenan cifrados.

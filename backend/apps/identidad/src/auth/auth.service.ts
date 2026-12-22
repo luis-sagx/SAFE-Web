@@ -119,7 +119,7 @@ interface AccountWithOnboarding {
 /// `seq` y `tokenVersion` solo hacen falta para firmar los tokens de sesión,
 /// nunca salen en la respuesta (ver `session()` más abajo).
 type AccountWithSession = AccountWithOnboarding & {
-  studyParticipant: { seq: number } | null;
+  studyParticipant: { seq: number; department: string | null } | null;
   tokenVersion: number;
 };
 
@@ -136,7 +136,7 @@ const PROFILE_FIELDS = {
 /// `seq` se necesita para firmar el token pero no se devuelve al cliente.
 const SESSION_FIELDS = {
   ...PROFILE_FIELDS,
-  studyParticipant: { select: { seq: true } },
+  studyParticipant: { select: { seq: true, department: true } },
   tokenVersion: true,
 } as const;
 
@@ -295,7 +295,7 @@ export class AuthService {
                 cedulaHash: ecuadorianIdHash,
               },
             },
-            studyParticipant: { create: {} },
+            studyParticipant: { create: { department: dto.department } },
           },
           select: { id: true },
         });
@@ -793,6 +793,7 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: participant.id,
       seq: participant.studyParticipant?.seq ?? 0,
+      department: participant.studyParticipant?.department ?? null,
       role: participant.role.code,
       typ: 'access',
     };

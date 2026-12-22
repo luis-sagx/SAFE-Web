@@ -1,11 +1,12 @@
 import {
   IsEmail,
+  IsIn,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { NormalizeEmail, TransformText } from '@comun';
+import { DEPARTMENTS, NormalizeEmail, TransformText } from '@comun';
 import { IsEcuadorianId } from '../../cedula/cedula';
 import { IsNonDisposableEmail } from '../disposable-email';
 
@@ -65,4 +66,7 @@ export class RegisterDto {
   @MaxLength(128)
   @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
   password: string;
+
+  @IsIn(DEPARTMENTS, { message: 'Elige el departamento al que perteneces.' })
+  department: string;
 }

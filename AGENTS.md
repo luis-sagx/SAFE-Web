@@ -108,7 +108,9 @@ Privacidad del estudio (detalle en ARQUITECTURA §7):
   alta, ni un orden por alta): es el orden de registro y los enlazaría.
 - La cédula no se guarda en claro en ningún sitio (base, log, respuesta): solo
   su HMAC. Nombre, apellido y correo se guardan cifrados (`pii.ts`).
-- No se piden más datos que nombre, apellido, correo y cédula.
+- No se piden más datos que nombre, apellido, correo, cédula y departamento
+  (de la lista cerrada `DEPARTMENTS`). El departamento es dato del estudio: va
+  con el seudónimo, nunca junto al nombre o correo.
 - No se lee `participantId` del cuerpo de una petición: sale del JWT.
 - `entrenamiento` nunca importa ni consulta nada de `identidad`.
 

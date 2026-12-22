@@ -551,7 +551,7 @@ en [`ThesisDiagrams/06-data-model.puml`](ThesisDiagrams/06-data-model.puml).
 | `Account` | `id` (TEXT, PK; conserva el ID previo), `roleId` (FK a `Role`), `passwordHash`, hashes y vencimientos de recuperación/confirmación, `tokenVersion`, `onboardingVistoAt`, `disabledAt`, `createdAt`. Guarda autenticación, sesión y estado de la cuenta, no PII. |
 | `AccountProfile` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`), `nombre`, `apellido`, `email` cifrados; `emailHash` y `cedulaHash` HMAC opcionales con índice único. Los campos personales se aíslan de credenciales y se descifran solo en identidad. |
 | `Role` | `id` (PK) y `code` único, limitado en la aplicación a `PARTICIPANT`, `ADMIN` y `TRAINER`. Es un catálogo, no un sistema configurable de permisos. Una fila de `Role` puede tener muchas cuentas. |
-| `StudyParticipant` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`) y `seq` (secuencia autogenerada y única). Solo los participantes del estudio tienen fila; `seq` permite producir el seudónimo. |
+| `StudyParticipant` | `accountId` (PK y FK a `Account`, `ON DELETE CASCADE`) y `seq` (secuencia autogenerada y única), y `department?` (elegido al registrarse de la lista `DEPARTMENTS`; nulo en cuentas anteriores). Solo los participantes del estudio tienen fila; `seq` permite producir el seudónimo y ambos viajan en el JWT. |
 | `Certificate` | `id` (PK), `participantId` único sin FK a cuenta, `codigo` único, `horas`, `calificacion`, `emitidoAt`, `revocadoAt` y `certificadoEnviadoAt`. Conserva emisión y revocación en la misma entidad. El ID de participante puede quedar huérfano deliberadamente si se elimina la cuenta. |
 | `CertificateModule` | (`certificateId`, `module`) PK; `certificateId` FK a `Certificate` con cascada; `position` único por certificado para reconstruir el orden de `modulos`. |
 
@@ -561,7 +561,7 @@ en [`ThesisDiagrams/06-data-model.puml`](ThesisDiagrams/06-data-model.puml).
 |---|---|
 | `ScenarioRun` | `id` (PK), `participantId`, `participantSeq`, `scenarioId`, `version`, `outcome`, `score`, `endingId`, `durationMs`, `decisions` (JSONB), `startedAt`, `finishedAt`. Índices por participante/escenario/fecha de cierre y por escenario. Una fila representa una corrida y no referencia tablas de identidad. |
 | `ModuleReset` | `id` (PK), `participantId`, `module`, `createdAt`. Cada fila conserva un reinicio; índice por participante, módulo y fecha descendente. No borra corridas anteriores. |
-| `Assessment` | `id` (PK), `participantId`, `participantSeq`, `version`, `phase` (`PRE`/`POST`), `ageRange`, `gender`, `score`, `consentVersion?`, `consentAccepted?`, `submittedAt`. Única por participante, versión y fase. Las respuestas viven en `AssessmentAnswer`. |
+| `Assessment` | `id` (PK), `participantId`, `participantSeq`, `version`, `phase` (`PRE`/`POST`), `ageRange`, `gender`, `department?` (del JWT), `score`, `consentVersion?`, `consentAccepted?`, `submittedAt`. Única por participante, versión y fase. Las respuestas viven en `AssessmentAnswer`. Como la evaluación inicial es obligatoria antes de cualquier corrida, de aquí sale el departamento de las corridas y de la SUS en los resultados. |
 | `AssessmentAnswer` | (`assessmentId`, `questionId`) PK; `assessmentId` FK a `Assessment` con cascada; `answer` es la opción ordinal validada. `questionId` es el identificador estable de la pregunta en esa versión. |
 | `SusResponse` | `id` (PK), `participantId`, `participantSeq`, `version`, `score`, `submittedAt`. Única por participante y versión; índice por versión y seudónimo. Las respuestas viven en `SusAnswer`. |
 | `SusAnswer` | (`susResponseId`, `questionId`) PK; `susResponseId` FK a `SusResponse` con cascada; `answer` es una opción de 1 a 5. |
@@ -670,7 +670,7 @@ Reglas que **no se negocian**:
    error para correo inexistente y contraseña incorrecta, y compara siempre
    contra un hash señuelo, para no revelar quién está registrado.
 5. **Access token de expiración corta** (15 min por defecto) y sin datos
-   personales en el payload: solo el id, el seudónimo, el rol y `typ`. El
+   personales en el payload: solo el id, el seudónimo, el departamento, el rol y `typ`. El
    refresh token (12 h) solo lleva el id, y `identidad` relee rol y estado de
    la cuenta en la base cada vez que se usa (§5.1) — así el estudio puede
    durar varias horas sin pedir login de nuevo, sin alargar la ventana en la

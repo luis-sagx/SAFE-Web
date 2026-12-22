@@ -13,6 +13,7 @@ import {
 } from '@comun';
 import { Prisma } from '../../../../generated/entrenamiento/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { departmentsByParticipant } from '../assessments/assessments.service';
 import { ASSESSMENT_VERSION } from '../assessments/questionnaire';
 import { SUS_VERSION } from '../sus/sus-survey';
 import { CreateRunDto } from './dto/create-run.dto';
@@ -25,6 +26,7 @@ const ATTESTATION_EXPIRES_IN = '5m';
 
 export interface RunResult {
   seudonimo: string;
+  department: string | null;
   scenarioId: string;
   version: number;
   outcome: string;
@@ -219,12 +221,16 @@ export class RunsService {
   /// otro servicio, en otro schema, bajo otro rol de Postgres, este método no
   /// podría filtrarlos aunque se escribiera mal.
   async results(): Promise<RunResult[]> {
-    const runs = await this.prisma.scenarioRun.findMany({
-      orderBy: [{ participantSeq: 'asc' }, { finishedAt: 'asc' }],
-    });
+    const [runs, departments] = await Promise.all([
+      this.prisma.scenarioRun.findMany({
+        orderBy: [{ participantSeq: 'asc' }, { finishedAt: 'asc' }],
+      }),
+      departmentsByParticipant(this.prisma),
+    ]);
 
     return runs.map((run) => ({
       seudonimo: pseudonym(run.participantSeq),
+      department: departments.get(run.participantId) ?? null,
       scenarioId: run.scenarioId,
       version: run.version,
       outcome: run.outcome,

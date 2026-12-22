@@ -64,12 +64,16 @@ function service(
     if (!value || typeof value !== 'object') return value;
     const row = value as Record<string, unknown>;
     if ('role' in row && typeof row.role === 'string') {
-      const { nombre, apellido, email, seq, role, ...account } = row;
+      const { nombre, apellido, email, seq, department, role, ...account } =
+        row;
       return {
         ...account,
         role: { code: role },
         profile: { nombre, apellido, email },
-        studyParticipant: typeof seq === 'number' ? { seq } : null,
+        studyParticipant:
+          typeof seq === 'number'
+            ? { seq, department: department ?? null }
+            : null,
       };
     }
     return value;
@@ -127,9 +131,30 @@ describe('AuthService.register', () => {
       email: 'ana@correo.com',
       cedula: '1710034065',
       password: 'ClaveSegura123!',
+      department: 'Biblioteca',
       ...overrides,
     } as never;
   }
+
+  it('guarda el departamento con el seudónimo, no con los datos personales', async () => {
+    let createdData: Record<string, unknown> | undefined;
+    const auth = service({
+      findMany: () => Promise.resolve([]),
+      create: ({ data }: { data: Record<string, unknown> }) => {
+        createdData = data;
+        return Promise.resolve(participantRow({ ...data, seq: 1 }));
+      },
+    });
+
+    await auth.register(registrationDto());
+
+    expect(createdData?.studyParticipant).toEqual({
+      create: { department: 'Biblioteca' },
+    });
+    expect(
+      (createdData?.profile as { create: Record<string, unknown> }).create,
+    ).not.toHaveProperty('department');
+  });
 
   it('cifra nombre, apellido y correo, y guarda la huella del correo', async () => {
     let createdData: Record<string, unknown> | undefined;
@@ -576,6 +601,24 @@ describe('AuthService.login', () => {
     });
 
     expect(session.accessToken).toContain('cuenta-correcta');
+  });
+
+  it('firma el departamento en el token de acceso, sin devolverlo en el perfil', async () => {
+    const passwordHash = await hash('ClaveSegura123!', 4);
+    const auth = service({
+      findMany: () =>
+        Promise.resolve([
+          { ...participantRow({ department: 'Biblioteca' }), passwordHash },
+        ]),
+    });
+
+    const session = await auth.login({
+      email: 'ana@correo.com',
+      password: 'ClaveSegura123!',
+    });
+
+    expect(session.accessToken).toContain('"department":"Biblioteca"');
+    expect(session.participant).not.toHaveProperty('department');
   });
 
   it('rechaza a un PARTICIPANT que no confirmó su correo', async () => {

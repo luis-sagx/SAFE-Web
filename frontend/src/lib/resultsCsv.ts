@@ -5,6 +5,7 @@ import type { AssessmentResult, RunResult, SusResult } from './api'
 /// para el análisis estadístico. Solo sale el seudónimo, nunca identidad.
 const HEADER = [
   'seudonimo',
+  'departamento',
   'modulo',
   'escenario_id',
   'escenario',
@@ -33,6 +34,7 @@ export function resultsToCsv(rows: RunResult[]): string {
     const [sectionId = ''] = r.scenarioId.split('/')
     return [
       r.seudonimo,
+      r.department ?? '',
       getSection(sectionId)?.titulo ?? sectionId,
       r.scenarioId,
       scenario?.titulo ?? '',
@@ -65,14 +67,14 @@ export function downloadCsv(filename: string, csv: string): void {
 
 /** Respuestas 1–4 según el orden del cuestionario; puntajes en aciertos (0–21). */
 export function assessmentResultsToCsv(rows: AssessmentResult[]): string {
-  const header = ['seudonimo', 'version', 'estado', 'pre_edad', 'pre_genero', 'post_edad', 'post_genero', 'pre_puntaje', 'post_puntaje', 'diferencia',
+  const header = ['seudonimo', 'departamento', 'version', 'estado', 'pre_edad', 'pre_genero', 'post_edad', 'post_genero', 'pre_puntaje', 'post_puntaje', 'diferencia',
     ...Array.from({ length: 21 }, (_, index) => `pre_p${index + 1}`),
     ...Array.from({ length: 21 }, (_, index) => `post_p${index + 1}`)]
   const lines = rows.map((row) => {
     const state = row.baselineMissing
       ? (row.posttest ? 'sin_medicion_inicial' : 'sin_medicion_inicial_final_pendiente')
       : (row.pretest && row.posttest ? 'par_completo' : row.pretest ? 'final_pendiente' : 'inicial_pendiente')
-    return [row.pseudonym, row.version, state, row.pretest?.ageRange ?? '', row.pretest?.gender ?? '', row.posttest?.ageRange ?? '', row.posttest?.gender ?? '', row.pretest?.score ?? '', row.posttest?.score ?? '', row.pretest && row.posttest ? row.improvement ?? '' : '',
+    return [row.pseudonym, row.department ?? '', row.version, state, row.pretest?.ageRange ?? '', row.pretest?.gender ?? '', row.posttest?.ageRange ?? '', row.posttest?.gender ?? '', row.pretest?.score ?? '', row.posttest?.score ?? '', row.pretest && row.posttest ? row.improvement ?? '' : '',
       ...Array.from({ length: 21 }, (_, index) => row.pretest?.answers[index] === undefined ? '' : row.pretest.answers[index]! + 1),
       ...Array.from({ length: 21 }, (_, index) => row.posttest?.answers[index] === undefined ? '' : row.posttest.answers[index]! + 1)].map(cell).join(',')
   })
@@ -81,7 +83,7 @@ export function assessmentResultsToCsv(rows: AssessmentResult[]): string {
 
 /** Respuestas SUS en escala original de 1 a 5, vinculadas solo al seudónimo. */
 export function susResultsToCsv(rows: SusResult[]): string {
-  const header = ['seudonimo', 'version', 'puntaje_sus', ...Array.from({ length: 10 }, (_, index) => `sus_p${index + 1}`)]
-  const lines = rows.map((row) => [row.pseudonym, row.version, row.score, ...row.answers].map(cell).join(','))
+  const header = ['seudonimo', 'departamento', 'version', 'puntaje_sus', ...Array.from({ length: 10 }, (_, index) => `sus_p${index + 1}`)]
+  const lines = rows.map((row) => [row.pseudonym, row.department ?? '', row.version, row.score, ...row.answers].map(cell).join(','))
   return '﻿' + [header.join(','), ...lines].join('\r\n') + '\r\n'
 }

@@ -181,6 +181,7 @@ describe('api', () => {
       email: 'ana@correo.com',
       cedula: '1710034065',
       password: 'ClaveSegura123!',
+      department: 'Biblioteca',
     })
 
     expect(result).toEqual({ email: 'ana@correo.com', emailSent: false })

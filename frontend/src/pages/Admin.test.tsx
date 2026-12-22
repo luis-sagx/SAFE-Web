@@ -43,6 +43,7 @@ const CERTIFICATE = {
 function run(seudonimo: string, scenarioId: string, overrides: Partial<RunResult> = {}): RunResult {
   return {
     seudonimo,
+    department: null,
     scenarioId,
     version: 1,
     outcome: 'CORRECTO',
@@ -249,20 +250,20 @@ describe('Admin · resultados', () => {
 
 describe('Admin · evaluaciones', () => {
   it('exporta pares y pendientes sin mostrar nombres ni correos en la pestaña', async () => {
-    api.fetchAssessmentResults.mockResolvedValue([{ pseudonym: 'P007', version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }])
+    api.fetchAssessmentResults.mockResolvedValue([{ pseudonym: 'P007', department: null, version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }])
     await renderAdmin()
     await openTab('Evaluaciones')
     expect(screen.getByText('P007')).toBeDefined()
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar evaluaciones CSV' }))
-    expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('evaluaciones'), expect.stringContaining('P007,1,sin_medicion_inicial'))
+    expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('evaluaciones'), expect.stringContaining('P007,,1,sin_medicion_inicial'))
   })
 })
 
 describe('Admin · encuesta SUS', () => {
   it('muestra respuestas y puntaje por seudónimo, y exporta la encuesta', async () => {
-    api.fetchSusResults.mockResolvedValue([{ pseudonym: 'P009', version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }])
+    api.fetchSusResults.mockResolvedValue([{ pseudonym: 'P009', department: null, version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }])
     await renderAdmin()
     await openTab('Encuesta SUS')
     expect(screen.getByText('P009')).toBeDefined()
@@ -272,6 +273,6 @@ describe('Admin · encuesta SUS', () => {
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar encuesta SUS CSV' }))
-    expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('sus'), expect.stringContaining('P009,1,82.5'))
+    expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('sus'), expect.stringContaining('P009,,1,82.5'))
   })
 })

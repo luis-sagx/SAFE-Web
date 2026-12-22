@@ -107,6 +107,8 @@ export interface Credentials {
   /// la cédula en claro no existe en la base ni vuelve en ninguna respuesta.
   cedula: string
   password: string
+  /// Uno de `DEPARTMENTS`; se usa en el análisis junto al seudónimo, nunca junto al nombre.
+  department: string
 }
 
 export interface PendingRegistration {
@@ -407,6 +409,7 @@ export interface AdminCertificateStatus {
 /** Una corrida del estudio, seudonimizada. Sin ningún dato personal. */
 export interface RunResult {
   seudonimo: string
+  department: string | null
   scenarioId: string
   version: number
   outcome: RunOutcome
@@ -573,6 +576,7 @@ export interface AssessmentResponse {
 
 export interface AssessmentResult {
   pseudonym: string
+  department: string | null
   version: number
   baselineMissing: boolean
   pretest: AssessmentResponse | null
@@ -593,6 +597,7 @@ export interface SusPayload {
 
 export interface SusResult {
   pseudonym: string
+  department: string | null
   version: number
   answers: number[]
   score: number

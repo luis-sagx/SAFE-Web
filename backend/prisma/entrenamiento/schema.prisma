@@ -86,6 +86,9 @@ model Assessment {
   phase           AssessmentPhase
   ageRange        String
   gender          String
+  /// Tomado del JWT. Solo se guarda aquí: la evaluación inicial es obligatoria
+  /// antes de cualquier corrida, así que basta para cruzar corridas y SUS.
+  department      String?
   score           Int
   /// Constancias históricas; las nuevas entregas usan la aceptación del registro.
   consentVersion  String?
