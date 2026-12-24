@@ -35,10 +35,10 @@ export default function AssessmentResults() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="max-w-3xl text-sm text-body">
-          Puntajes de 0 a 21. El rango incluye a quien tenga una medición inicial o final dentro del período y conserva el par para comparar.
+        <p className="min-w-0 flex-[1_1_18rem] text-sm text-body">
+          Puntajes de 0 a 21. El filtro conserva el par para comparar.
         </p>
-        <div className="ml-auto flex flex-wrap items-end gap-2">
+        <div className="ml-auto flex flex-wrap items-end justify-end gap-2">
           <AdminDateRange
             desde={desde}
             hasta={hasta}

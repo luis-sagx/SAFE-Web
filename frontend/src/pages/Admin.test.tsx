@@ -209,7 +209,7 @@ describe('Admin · resultados', () => {
   it('sin corridas lo dice', async () => {
     await renderAdmin()
     await openTab('Resultados')
-    expect(screen.getByText('Todavía no hay corridas registradas.')).toBeDefined()
+    expect(screen.getByText('No hay corridas para este rango.')).toBeDefined()
   })
 
   it('un error de carga se muestra', async () => {
