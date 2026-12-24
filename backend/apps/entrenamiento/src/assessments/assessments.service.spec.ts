@@ -195,6 +195,39 @@ describe('Evaluaciones del estudio', () => {
     expect(JSON.stringify(row)).not.toContain('private-id');
     expect(row).not.toHaveProperty('participantSeq');
   });
+  it('conserva el par cuando solo una evaluación del participante cae en el rango', async () => {
+    const { rows } = fixture({ phases: ['PRE', 'POST'] });
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([{ participantId: participant.sub }])
+      .mockResolvedValueOnce(rows);
+    const service = new AssessmentsService({
+      assessment: { findMany },
+    } as unknown as PrismaService);
+
+    const result = await service.results({ desde: '2026-12-24' });
+
+    expect(findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        version: dto.version,
+        submittedAt: { gte: new Date('2026-12-24T05:00:00.000Z') },
+      },
+      select: { participantId: true },
+    });
+    expect(findMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        version: dto.version,
+        participantId: { in: [participant.sub] },
+      },
+      include: { answerRows: true },
+    });
+    expect(result).toMatchObject({
+      rows: [{ pseudonym: 'P007', improvement: 10 }],
+      participantCount: 1,
+      measurementCount: 1,
+    });
+    expect(result.rows).toHaveLength(1);
+  });
   it('mantiene sin comparación los finales sin inicial y pendientes migrados', async () => {
     const {
       rows: [row],
