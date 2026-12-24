@@ -282,7 +282,7 @@ function Participants() {
               <tr className="border-b border-hairline bg-canvas-soft text-muted">
                 <th aria-sort={sortKey === "nombre" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Nombre", "nombre")}</th>
                 <th aria-sort={sortKey === "email" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Correo", "email")}</th>
-                <th aria-sort={sortKey === "createdAt" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Fecha de alta", "createdAt")}</th>
+                <th aria-sort={sortKey === "createdAt" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Fecha", "createdAt")}</th>
                 <th aria-sort={sortKey === "activo" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Estado", "activo")}</th>
                 <th aria-sort={sortKey === "certificado" ? sortDirection === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3">{sortHeading("Certificado", "certificado")}</th>
                 <th className="px-4 py-3 text-right font-semibold">Acciones</th>
