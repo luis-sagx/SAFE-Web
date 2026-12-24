@@ -150,6 +150,27 @@ describe('Encuesta SUS', () => {
     expect(JSON.stringify(results)).not.toContain('participantSeq');
   });
 
+  it('filtra entregas SUS hasta el final del día en Guayaquil', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new SusService({
+      susResponse: { findMany },
+    } as unknown as PrismaService);
+
+    await expect(service.results({ hasta: '2026-12-24' })).resolves.toEqual({
+      rows: [],
+      participantCount: 0,
+      responseCount: 0,
+    });
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        version: SUS_VERSION,
+        submittedAt: { lt: new Date('2026-12-25T05:00:00.000Z') },
+      },
+      orderBy: { participantSeq: 'asc' },
+      include: { answerRows: true },
+    });
+  });
+
   it('no usa el arreglo legacy cuando no hay filas relacionales', async () => {
     const row = {
       participantId: 'private-id',

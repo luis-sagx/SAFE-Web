@@ -25,6 +25,8 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 
 ## Progreso y siguiente paso
 
+- [ ] T8 — Elevar a 80 % o más la cobertura de código nuevo de la PR #351 hacia `main`. Sonar midió 58,79 % sobre 169 líneas nuevas por cubrir. Comparar los reportes de CI con el diff, añadir pruebas de comportamiento en frontend y backend donde falten y observar el nuevo resultado de Sonar. Ruta delegada por mapeo y escritura en varios archivos. TDD desactivado. Runners: `pnpm test:cov` en cada proyecto. Estrategia de una PR, en la rama existente. Espejo Engram pendiente por permisos del archivo de bloqueo.
+
 - Diseño creado y revisado. El usuario pidió implementar y aclaró hora ecuatoriana.
 - El espejo Engram está pendiente: `engram context` falló porque `/home/luissagnay/.engram/.instance-id.lock` requiere escritura fuera de raíces permitidas y la red del contenedor no resolvió GitHub.
 - T1 quedó registrado en `9db3d4d`. T2 y T3 quedaron registrados juntos en `666dc3f`. Typecheck/build pasaron en backend y frontend, lint pasó con advertencias existentes en frontend. No se ejecutaron suites de pruebas. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
