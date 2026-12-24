@@ -21,6 +21,8 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 - [x] T3 — Reducir separación vertical de tabs y añadir ordenamiento accesible en Participantes por nombre, correo, estado y certificado. Evidencia: `pnpm typecheck` y `pnpm build` frontend aprobados, `pnpm lint` aprobó con advertencias existentes; suite no ejecutada. El seudónimo sigue fuera de la tabla. Ruta delegada junto a T2 para conservar un escritor.
 - [x] T4 — Exponer `createdAt` en las respuestas administrativas de cuenta y mostrarlo en Participantes como día, mes y año, ordenable en hora de Ecuador. Backend `pnpm lint:ci`/`pnpm build` y frontend `pnpm typecheck`/`pnpm lint`/`pnpm build` aprobados. Lint frontend mantiene advertencias preexistentes. Se actualizaron fixtures/expectativa existentes, sin agregar casos ni ejecutar pruebas. Commit `a1c7db6` (`feat(admin): mostrar fecha de alta de participantes`).
 
+- [x] T6 — Portar la mejora a `main` en una sola PR. Mapeo y preparación del ajuste delegados. Se aplicaron los seis commits originales sin incluir el registro por departamento ni sus migraciones. El commit `24566d8` compacta la barra de Evaluaciones, cambia el encabezado de Participantes a «Fecha» y actualiza dos expectativas de pruebas. TDD desactivado. Pasaron las compilaciones, el lint de ambos proyectos, el typecheck de frontend, las 323 pruebas de backend, las 48 pruebas dirigidas de frontend y la construcción de las tres imágenes con Docker Compose. La suite completa de frontend terminó con código 143 sin resumen y queda para CI. Espejo Engram pendiente por permisos.
+
 ## Progreso y siguiente paso
 
 - Diseño creado y revisado. El usuario pidió implementar y aclaró hora ecuatoriana.
