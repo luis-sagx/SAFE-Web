@@ -121,6 +121,16 @@ describe('api', () => {
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[0]).toBe('/api/sus/results')
   })
 
+  it.each([
+    [fetchAssessmentResults, '2026-09-01', undefined, '/api/assessments/results?desde=2026-09-01'],
+    [fetchSusResults, undefined, '2026-09-30', '/api/sus/results?hasta=2026-09-30'],
+    [fetchAssessmentResults, '2026-09-01', '2026-09-30', '/api/assessments/results?desde=2026-09-01&hasta=2026-09-30'],
+  ] as const)('envía los límites de fechas presentes al solicitar resultados (%#)', async (load, from, to, url) => {
+    const fetchMock = mockFetch({})
+    await load(from, to)
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'GET' }))
+  })
+
   it('envía las respuestas a entrenamiento sin identidad ni consentimiento adicional', async () => {
     setToken('sesion-estudio')
     const saved = { pretestRequired: false, baselineMissing: false, pretestCompleted: true, posttestAvailable: false, posttestCompleted: false }
