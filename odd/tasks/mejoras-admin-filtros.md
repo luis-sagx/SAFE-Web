@@ -24,6 +24,10 @@ Ruta por tareas: delegada directa. Evidencia: el mapeo abarca más de cuatro arc
 
 ## Progreso y siguiente paso
 
+- [x] T9 — Trasladar a la PR #352 los cinco archivos de pruebas del commit `27908cf` de la PR #351. Commit `1d8f149`; se añadió al mock de SUS la consulta de departamentos de `espe-ciso`. Pasaron 59 pruebas de frontend, 338 de backend, typecheck de frontend, lint de los archivos cambiados y `git diff --check`. Ruta delegada por cinco archivos y mapeo entre ramas, TDD desactivado. Engram pendiente por permisos del archivo de bloqueo.
+
+- [x] T7 — Llevar a `espe-ciso` la barra compacta de Evaluaciones, el encabezado «Fecha» de Participantes y la corrección de mysql2. Commits `b334090` y `3347180`. Pasaron las compilaciones, lint, typecheck, 18 pruebas dirigidas de frontend, 329 pruebas de backend y la auditoría sin vulnerabilidades altas. PR [#352](https://github.com/luis-sagx/SAFE-Web/pull/352) abierta hacia `espe-ciso`.
+
 - Diseño creado y revisado. El usuario pidió implementar y aclaró hora ecuatoriana.
 - El espejo Engram está pendiente: `engram context` falló porque `/home/luissagnay/.engram/.instance-id.lock` requiere escritura fuera de raíces permitidas y la red del contenedor no resolvió GitHub.
 - T1 quedó registrado en `9db3d4d`. T2 y T3 quedaron registrados juntos en `666dc3f`. Typecheck/build pasaron en backend y frontend, lint pasó con advertencias existentes en frontend. No se ejecutaron suites de pruebas. Espejo Engram pendiente por bloqueo de permisos del directorio de instancia.
