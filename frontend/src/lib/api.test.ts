@@ -83,7 +83,7 @@ describe('api', () => {
   it.each([
     ['estado', fetchAssessmentStatus, '/api/assessments/status', { pretestRequired: true, baselineMissing: false, pretestCompleted: false, posttestAvailable: false, posttestCompleted: false }],
     ['cuestionario', fetchQuestionnaire, '/api/assessments/questionnaire', { version: 1, ageRanges: ['18 - 29 años'], genders: ['Prefiero no decirlo'], questions: [{ id: 1, prompt: '¿Qué harías?', options: ['Verificar', 'No estoy seguro/a.'] }] }],
-    ['resultados', fetchAssessmentResults, '/api/assessments/results', [{ pseudonym: 'P007', version: 1, baselineMissing: true, pretest: null, posttest: null, improvement: null }]],
+    ['resultados', fetchAssessmentResults, '/api/assessments/results', { rows: [{ pseudonym: 'P007', version: 1, baselineMissing: true, pretest: null, posttest: null, improvement: null }], participantCount: 1, measurementCount: 0 }],
   ] as const)('consulta %s en entrenamiento con la sesión y sin enviar datos personales', async (_name, load, url, response) => {
     setToken('sesion-estudio')
     const fetchMock = mockFetch({ json: () => Promise.resolve(response) })
@@ -115,10 +115,20 @@ describe('api', () => {
   })
 
   it('consulta resultados SUS por seudónimo, respuestas y puntaje', async () => {
-    const rows = [{ pseudonym: 'P007', version: 1, answers: Array(10).fill(3), score: 50 }]
-    const fetchMock = mockFetch({ json: () => Promise.resolve(rows) })
-    expect(await fetchSusResults()).toEqual(rows)
+    const results = { rows: [{ pseudonym: 'P007', version: 1, answers: Array(10).fill(3), score: 50 }], participantCount: 1, responseCount: 1 }
+    const fetchMock = mockFetch({ json: () => Promise.resolve(results) })
+    expect(await fetchSusResults()).toEqual(results)
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[0]).toBe('/api/sus/results')
+  })
+
+  it.each([
+    [fetchAssessmentResults, '2026-09-01', undefined, '/api/assessments/results?desde=2026-09-01'],
+    [fetchSusResults, undefined, '2026-09-30', '/api/sus/results?hasta=2026-09-30'],
+    [fetchAssessmentResults, '2026-09-01', '2026-09-30', '/api/assessments/results?desde=2026-09-01&hasta=2026-09-30'],
+  ] as const)('envía los límites de fechas presentes al solicitar resultados (%#)', async (load, from, to, url) => {
+    const fetchMock = mockFetch({})
+    await load(from, to)
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'GET' }))
   })
 
   it('envía las respuestas a entrenamiento sin identidad ni consentimiento adicional', async () => {

@@ -28,6 +28,7 @@ vi.mock('../components/AppHeader', () => ({ default: () => <header>SAFE-Web</hea
 
 const ANA: AdminParticipant = {
   id: 'a1',
+  createdAt: '2026-09-01T10:00:00.000Z',
   nombre: 'Ana',
   apellido: 'Paz',
   email: 'ana@example.com',
@@ -75,8 +76,8 @@ beforeEach(() => {
   api.fetchParticipants.mockResolvedValue([ANA])
   api.fetchTrainers.mockResolvedValue([])
   api.fetchResults.mockResolvedValue([])
-  api.fetchAssessmentResults.mockResolvedValue([])
-  api.fetchSusResults.mockResolvedValue([])
+  api.fetchAssessmentResults.mockResolvedValue({ rows: [], participantCount: 0, measurementCount: 0 })
+  api.fetchSusResults.mockResolvedValue({ rows: [], participantCount: 0, responseCount: 0 })
 })
 
 describe('Admin · participantes', () => {
@@ -85,6 +86,33 @@ describe('Admin · participantes', () => {
     expect(screen.getByText('Ana Paz')).toBeDefined()
     expect(screen.getByText('ana@example.com')).toBeDefined()
     expect(screen.queryByText(/Seudónimo/)).toBeNull()
+  })
+
+  it.each([
+    ['Nombre', ['Ana Paz', 'Beto Ruiz', 'Carla Sol'], ['Carla Sol', 'Beto Ruiz', 'Ana Paz']],
+    ['Correo', ['Beto Ruiz', 'Carla Sol', 'Ana Paz'], ['Ana Paz', 'Carla Sol', 'Beto Ruiz']],
+    ['Fecha', ['Carla Sol', 'Ana Paz', 'Beto Ruiz'], ['Beto Ruiz', 'Ana Paz', 'Carla Sol']],
+    ['Estado', ['Beto Ruiz', 'Carla Sol', 'Ana Paz'], ['Carla Sol', 'Ana Paz', 'Beto Ruiz']],
+    ['Certificado', ['Carla Sol', 'Beto Ruiz', 'Ana Paz'], ['Ana Paz', 'Beto Ruiz', 'Carla Sol']],
+  ])('ordena por %s en ambas direcciones', async (label, ascending, descending) => {
+    api.fetchParticipants.mockResolvedValue([
+      { ...ANA, id: 'c3', nombre: 'Carla', apellido: 'Sol', email: 'medio@example.com', createdAt: '2026-08-01T10:00:00Z' },
+      { ...ANA, id: 'b2', nombre: 'Beto', apellido: 'Ruiz', email: 'antes@example.com', activo: false, createdAt: '2026-10-01T10:00:00Z', certificado: CERTIFICATE },
+      { ...ANA, email: 'ultimo@example.com', certificado: { ...CERTIFICATE, id: 'certificado-2', revocadoAt: null } },
+    ])
+    await renderAdmin()
+
+    const heading = screen.getByRole('button', { name: new RegExp(`^Ordenar por ${label}`) })
+    const header = heading.closest('th')
+    const names = () => screen.getAllByRole('row').slice(1)
+      .map((row) => within(row).getAllByRole('cell')[0]?.textContent?.trim())
+
+    if (label !== 'Nombre') fireEvent.click(heading)
+    expect(header?.getAttribute('aria-sort')).toBe('ascending')
+    expect(names()).toEqual(ascending)
+    fireEvent.click(heading)
+    expect(header?.getAttribute('aria-sort')).toBe('descending')
+    expect(names()).toEqual(descending)
   })
 
   it('desactivar pide confirmación y actualiza la fila', async () => {
@@ -208,7 +236,7 @@ describe('Admin · resultados', () => {
   it('sin corridas lo dice', async () => {
     await renderAdmin()
     await openTab('Resultados')
-    expect(screen.getByText('Todavía no hay corridas registradas.')).toBeDefined()
+    expect(screen.getByText('No hay corridas para este rango.')).toBeDefined()
   })
 
   it('un error de carga se muestra', async () => {
@@ -216,6 +244,41 @@ describe('Admin · resultados', () => {
     await renderAdmin()
     await openTab('Resultados')
     expect(screen.getByRole('alert').textContent).toBe('Sin conexión')
+  })
+
+  it('usa días de Ecuador y aplica el rango también al CSV', async () => {
+    api.fetchResults.mockResolvedValue([
+      run('P001', 'phishing/x', { finishedAt: '2026-09-01T04:59:59Z' }),
+      run('P002', 'phishing/x', { finishedAt: '2026-09-01T05:00:00Z' }),
+      run('P003', 'phishing/x', { finishedAt: '2026-09-02T04:59:59Z' }),
+      run('P004', 'phishing/x', { finishedAt: '2026-09-02T05:00:00Z' }),
+    ])
+    await renderAdmin()
+    await openTab('Resultados')
+
+    const from = screen.getByLabelText<HTMLInputElement>('Desde')
+    const to = screen.getByLabelText<HTMLInputElement>('Hasta')
+    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Exportar CSV' })
+    fireEvent.change(to, { target: { value: '2026-09-01' } })
+    expect(screen.getByText('Participantes: 3 · Corridas: 3')).toBeDefined()
+    fireEvent.change(from, { target: { value: '2026-09-01' } })
+    expect(screen.getByText('Participantes: 2 · Corridas: 2')).toBeDefined()
+    fireEvent.click(exportButton)
+    const [, content] = csv.downloadCsv.mock.calls[0] as [string, string]
+    expect(content).toContain('P002')
+    expect(content).toContain('P003')
+    expect(content).not.toContain('P001')
+    expect(content).not.toContain('P004')
+
+    fireEvent.change(from, { target: { value: '2026-09-02' } })
+    expect(screen.getByRole('alert').textContent).toContain('La fecha inicial')
+    expect(exportButton.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }))
+    expect(from.value).toBe('')
+    expect(to.value).toBe('')
+    expect(exportButton.disabled).toBe(false)
+    expect(screen.getByText('Participantes: 4 · Corridas: 4')).toBeDefined()
   })
 
   it('agrupa por seudónimo, filtra por módulo y exporta lo visible', async () => {
@@ -227,13 +290,13 @@ describe('Admin · resultados', () => {
     await renderAdmin()
     await openTab('Resultados')
 
-    expect(screen.getByText('3 corridas de 2 participantes.', { exact: false })).toBeDefined()
+    expect(screen.getByText('Participantes: 2 · Corridas: 3')).toBeDefined()
     expect(screen.getByText('1/2 correctas')).toBeDefined()
     expect(screen.getAllByText('Puntaje medio 50')).toHaveLength(2)
     expect(screen.getByText('3 min')).toBeDefined()
 
     fireEvent.change(screen.getByLabelText('Módulo'), { target: { value: 'phishing' } })
-    expect(screen.getByText('2 corridas de 2 participantes.', { exact: false })).toBeDefined()
+    expect(screen.getByText('Participantes: 2 · Corridas: 2')).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     const [filename, content] = csv.downloadCsv.mock.calls[0] as [string, string]
@@ -242,27 +305,75 @@ describe('Admin · resultados', () => {
     expect(content).not.toContain('smishing/y')
 
     fireEvent.change(screen.getByLabelText('Módulo'), { target: { value: 'vishing' } })
-    expect(screen.getByText('No hay corridas en este módulo.')).toBeDefined()
+    expect(screen.getByText('No hay corridas para este rango.')).toBeDefined()
   })
 })
 
 
 describe('Admin · evaluaciones', () => {
+  it('omite consultas con fechas invertidas y vuelve a consultar al limpiar', async () => {
+    await renderAdmin()
+    await openTab('Evaluaciones')
+
+    const from = screen.getByLabelText<HTMLInputElement>('Desde')
+    const to = screen.getByLabelText<HTMLInputElement>('Hasta')
+    fireEvent.change(from, { target: { value: '2026-09-02' } })
+    await act(async () => {})
+    expect(api.fetchAssessmentResults).toHaveBeenLastCalledWith('2026-09-02', undefined)
+    fireEvent.change(to, { target: { value: '2026-09-01' } })
+    expect(screen.getByRole('alert').textContent).toContain('La fecha inicial')
+    expect(api.fetchAssessmentResults).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/Mediciones en rango/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }))
+    await act(async () => {})
+    expect(api.fetchAssessmentResults).toHaveBeenLastCalledWith(undefined, undefined)
+    expect(screen.getByText('Participantes: 0 · Mediciones en rango: 0')).toBeDefined()
+  })
+
   it('exporta pares y pendientes sin mostrar nombres ni correos en la pestaña', async () => {
-    api.fetchAssessmentResults.mockResolvedValue([{ pseudonym: 'P007', version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }])
+    api.fetchAssessmentResults.mockResolvedValue({ rows: [{ pseudonym: 'P007', version: 1, baselineMissing: true, pretest: null, posttest: { ageRange: '30 - 44 años', gender: 'Masculino', answers: Array(21).fill(1), score: 12 }, improvement: null }], participantCount: 1, measurementCount: 1 })
     await renderAdmin()
     await openTab('Evaluaciones')
     expect(screen.getByText('P007')).toBeDefined()
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar evaluaciones CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('evaluaciones'), expect.stringContaining('P007,1,sin_medicion_inicial'))
   })
 })
 
 describe('Admin · encuesta SUS', () => {
+  it('reintenta con las mismas fechas y vuelve al resultado global al limpiar', async () => {
+    await renderAdmin()
+    await openTab('Encuesta SUS')
+    expect(screen.getByText('No hay respuestas para este rango.')).toBeDefined()
+
+    const from = screen.getByLabelText<HTMLInputElement>('Desde')
+    const to = screen.getByLabelText<HTMLInputElement>('Hasta')
+    fireEvent.change(from, { target: { value: '2026-09-02' } })
+    await act(async () => {})
+    fireEvent.change(to, { target: { value: '2026-09-01' } })
+    expect(screen.getByRole('alert').textContent).toContain('La fecha inicial')
+    expect(api.fetchSusResults).toHaveBeenCalledTimes(2)
+
+    api.fetchSusResults.mockRejectedValueOnce(new Error('Sin conexión'))
+    fireEvent.change(to, { target: { value: '2026-09-03' } })
+    expect(screen.getByRole('status').textContent).toContain('Cargando respuestas SUS')
+    await act(async () => {})
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos cargar')
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await act(async () => {})
+    expect(api.fetchSusResults).toHaveBeenLastCalledWith('2026-09-02', '2026-09-03')
+    expect(screen.getByText('Participantes: 0 · Respuestas: 0')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }))
+    await act(async () => {})
+    expect(api.fetchSusResults).toHaveBeenLastCalledWith(undefined, undefined)
+  })
+
   it('muestra respuestas y puntaje por seudónimo, y exporta la encuesta', async () => {
-    api.fetchSusResults.mockResolvedValue([{ pseudonym: 'P009', version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }])
+    api.fetchSusResults.mockResolvedValue({ rows: [{ pseudonym: 'P009', version: 1, answers: [5, 1, 4, 2, 5, 1, 4, 2, 5, 1], score: 82.5 }], participantCount: 1, responseCount: 1 })
     await renderAdmin()
     await openTab('Encuesta SUS')
     expect(screen.getByText('P009')).toBeDefined()
@@ -271,7 +382,7 @@ describe('Admin · encuesta SUS', () => {
     expect(screen.getAllByRole('cell')).toHaveLength(13)
     expect(screen.queryByText('Ana Paz')).toBeNull()
     expect(screen.queryByText('ana@example.com')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar encuesta SUS CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(csv.downloadCsv).toHaveBeenCalledWith(expect.stringContaining('sus'), expect.stringContaining('P009,1,82.5'))
   })
 })

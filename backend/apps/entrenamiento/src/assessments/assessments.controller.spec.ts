@@ -216,14 +216,18 @@ describe('Contrato HTTP de las evaluaciones', () => {
       .get('/api/assessments/results')
       .set('Authorization', `Bearer ${await token('ADMIN')}`)
       .expect(200);
-    expect(res.body as unknown).toEqual([
-      expect.objectContaining({
-        pseudonym: 'P077',
-        pretest: expect.objectContaining({ score: 21 }) as unknown,
-        posttest: null,
-        improvement: null,
-      }),
-    ]);
+    expect(res.body as unknown).toEqual({
+      rows: [
+        expect.objectContaining({
+          pseudonym: 'P077',
+          pretest: expect.objectContaining({ score: 21 }) as unknown,
+          posttest: null,
+          improvement: null,
+        }),
+      ],
+      participantCount: 1,
+      measurementCount: 1,
+    });
     expect(res.text).not.toContain('owner');
     expect(res.text).not.toContain('participantId');
     expect(res.text).not.toContain('participantSeq');
