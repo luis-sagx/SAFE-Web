@@ -11,191 +11,191 @@
   "genders": ["Femenino", "Masculino", "Prefiero no decirlo"],
   "items": [
     {
-      "prompt": "Recibes un correo que parece del equipo de ayuda de tu trabajo. Dice que bloquearán tu cuenta hoy y te pide escribir tu contraseña en un enlace. ¿Qué haces?",
+      "prompt": "Recibes un correo que parece del equipo de soporte de tu trabajo. Dice que tu acceso vence hoy y que debes renovarlo desde un botón. Tu cuenta todavía funciona. ¿Qué haces primero?",
       "options": [
-        "Abro el enlace y escribo la contraseña que me piden.",
-        "Llamo al teléfono del equipo de ayuda que me dieron en el trabajo.",
-        "Respondo al correo para preguntar si ellos lo enviaron.",
+        "Abro el botón y reviso si la página muestra el nombre de la empresa antes de ingresar.",
+        "Entro al portal de soporte que uso en el trabajo y consulto allí si mi acceso vence.",
+        "Respondo al correo y pido el número de solicitud para comprobar a qué cuenta se refiere el aviso.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Una compañera del trabajo te avisa que dejó el informe que necesitas en la página donde guardan documentos. Entras a esa página y encuentras el informe. ¿Qué haces?",
+      "prompt": "Agendaste una cita por teléfono. Al día siguiente, recibes un mensaje con la hora correcta y un enlace para confirmarla. Entras por tu cuenta a la página donde consultaste la disponibilidad y encuentras la misma cita con un botón para confirmar. ¿Qué haces?",
       "options": [
-        "Lo abro desde esa página.",
-        "Le pido que me lo envíe a mi correo personal.",
-        "Espero a que me lo envíe por otro medio antes de abrirlo.",
+        "Confirmo la cita desde la página a la que entré por mi cuenta y reviso que quede registrada.",
+        "Respondo al mensaje para confirmar mi asistencia y pido que me envíen un comprobante.",
+        "Uso el enlace del mensaje porque la fecha y la hora coinciden con mi cita.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Un proveedor al que tu trabajo suele comprarle escribe que cambió su cuenta bancaria y pide que la próxima factura se pague allí. ¿Qué haces antes de pagar?",
+      "prompt": "Un proveedor habitual avisa por correo que cambió su cuenta bancaria. La factura y el monto coinciden con el pedido. ¿Qué haces antes de pagar?",
       "options": [
-        "Llamo al número del proveedor que ya tengo para confirmar el cambio.",
-        "Respondo a ese correo para confirmar el cambio.",
-        "Pago a la cuenta nueva porque reconozco al proveedor.",
+        "Uso el número del proveedor que figura en nuestro registro y confirmo con él la cuenta nueva.",
+        "Respondo en el hilo donde acordamos la compra y pido al remitente que ratifique el cambio.",
+        "Comparo la cuenta nueva con el certificado bancario adjunto y compruebo que figure el nombre del proveedor.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Recibes un mensaje que dice que alguien intentó entrar a tu cuenta bancaria y que podrían bloquearla. Incluye un enlace para confirmar tus datos. ¿Qué haces?",
+      "prompt": "Tu compra no se completa. Poco después recibes un SMS que dice que el banco bloqueó el pago e incluye un enlace para revisarlo. ¿Qué haces primero?",
       "options": [
-        "Abro el enlace y escribo mis datos.",
-        "Respondo al mensaje para preguntar qué pasó.",
-        "Abro la aplicación del banco para revisar mi cuenta.",
+        "Abro el enlace del mensaje y comparo los datos que muestra con los de mi compra.",
+        "Reviso el historial de la tienda y, si la compra aparece rechazada, sigo el enlace del mensaje.",
+        "Abro directamente la aplicación del banco y busco el movimiento o un aviso sobre esa compra.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Te escribe por WhatsApp alguien que dice ser tu hermano. Afirma que tiene un número nuevo y necesita que le transfieras dinero por una emergencia. ¿Qué haces?",
+      "prompt": "Alguien te escribe desde un número nuevo. Dice ser tu hermano, menciona un plan familiar que sí existe y te pide una transferencia urgente. ¿Cómo confirmas quién te escribió?",
       "options": [
-        "Le transfiero el dinero porque sabe quién soy.",
-        "Llamo a mi hermano al número que ya tengo para confirmar.",
-        "Le pido una foto de su cédula por ese mismo chat.",
+        "Le pido un audio por el mismo chat y compruebo si reconozco su forma de hablar.",
+        "Llamo a mi hermano al número que ya tenía guardado para preguntarle si me pidió dinero.",
+        "Le hago una pregunta sobre la familia por ese chat y decido según la respuesta que dé.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Esperas un paquete. Te llega un mensaje con un enlace que pide tu cédula y un pago pequeño para entregarlo. ¿Qué haces primero?",
+      "prompt": "Esperas un paquete. Recibes un mensaje con el nombre de la tienda y un enlace para pagar un cargo de entrega. ¿Cómo verificas si ese cargo corresponde a tu pedido?",
       "options": [
-        "Ingreso los datos porque sí espero un paquete.",
-        "Reviso el envío desde la aplicación de la empresa de entregas.",
-        "Respondo al mensaje para pedir una foto del paquete.",
+        "Abro la página del mensaje y comparo el número de pedido que aparece con el de mi compra.",
+        "Entro por mi cuenta a la tienda donde compré y consulto las condiciones de entrega de ese pedido.",
+        "Respondo al mensaje para pedir el número de guía y lo comparo con el que recibí al comprar.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Te llama una persona que dice trabajar en tu banco. Afirma que detectó un fraude en tu cuenta y que recibirás un código en tu celular. Te pide que se lo dictes para ayudarte. ¿Qué haces?",
+      "prompt": "Una persona que dice trabajar en tu banco te llama y menciona el monto de un movimiento reciente. Mientras hablan, recibes un código y la persona te pide que se lo dictes para bloquear el movimiento. ¿Qué haces?",
       "options": [
-        "Le dicto el código para que revise el supuesto fraude.",
-        "Le pido su nombre y le dicto el código si responde.",
-        "No le doy el código y llamo al banco al número de mi tarjeta o aplicación.",
+        "Le pido su nombre y un número de caso antes de decidir si continúo con el procedimiento.",
+        "Le pido que me transfiera al área de fraudes y espero las indicaciones de la nueva persona.",
+        "Termino la llamada sin dar el código y llamo al banco usando el número de mi tarjeta.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "La pantalla de tu computador del trabajo deja de responder. Llamas al teléfono de ayuda que te dieron en el trabajo y te indican que reinicies el computador. ¿Qué haces?",
+      "prompt": "Pediste un reembolso desde la aplicación donde hiciste una compra. Al día siguiente, recibes un correo que te pide los datos de tu tarjeta para procesarlo. En la aplicación, el pedido ya muestra «Reembolso aprobado al medio de pago original». ¿Qué haces?",
       "options": [
-        "Lo reinicio siguiendo esa indicación.",
-        "Les doy mi contraseña para que lo reinicien por mí.",
-        "Descargo un programa si me lo pide alguien que vuelve a llamar.",
+        "Consulto el plazo del reembolso en la aplicación y reviso si el dinero vuelve al medio de pago original.",
+        "Respondo al correo para preguntar qué datos faltan y comparo el número de pedido antes de enviarlos.",
+        "Abro el formulario del correo y compruebo si muestra el monto correcto antes de completar los datos.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Recibes una llamada y la voz parece ser de tu jefe. Te pide transferir dinero a una cuenta nueva. ¿Qué haces?",
+      "prompt": "Recibes un audio con una voz parecida a la de tu jefa. Te pide pagar un anticipo que todavía no consta en el sistema de autorizaciones. El proveedor dice que la reserva vence hoy. ¿Qué haces?",
       "options": [
-        "Hago la transferencia porque la voz parece la de mi jefe.",
-        "Llamo a mi jefe al número que ya tengo para confirmar.",
-        "Le pido que me envíe los datos de la cuenta por mensaje.",
+        "Le pido que confirme el pedido por escrito en el chat y tramito el pago si responde.",
+        "Dejo el pago pendiente y solicito la autorización en el sistema de compras de mi trabajo.",
+        "Envío un anticipo menor para mantener la reserva y dejo el resto pendiente de autorización.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Un compañero del trabajo te escribe desde un número que no reconoces. Dice que perdió su teléfono y necesita un informe reservado. ¿Qué haces?",
+      "prompt": "Un compañero te escribe desde un número desconocido. Dice que perdió el teléfono y necesita un informe reservado. Conoce el nombre del informe y el proyecto. ¿Qué haces primero?",
       "options": [
-        "Se lo envío porque conoce el nombre del informe.",
-        "Le pido una foto de su credencial por ese chat.",
-        "Confirmo el pedido llamándolo al número de trabajo que ya tengo.",
+        "Le pregunto por una tarea reciente del proyecto para comprobar que conoce el trabajo del equipo.",
+        "Le pido que un compañero del proyecto confirme que cambió de número antes de enviarle el informe.",
+        "Le escribo por el chat de trabajo que ya usábamos para confirmar si él pidió el informe.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Ves una publicación con el nombre y el logotipo de una entidad pública. Ofrece un bono de ayuda del gobierno y pide tus datos en un enlace. ¿Qué haces?",
+      "prompt": "Una persona conocida te comparte una publicación sobre un bono del gobierno. Aparece el logotipo de una entidad pública y un enlace de inscripción. ¿Cómo compruebas si el trámite existe?",
       "options": [
-        "Busco información sobre el bono en la página oficial de la entidad.",
-        "Abro el enlace porque la publicación tiene el logotipo correcto.",
-        "Envío mis datos por mensaje privado para saber si puedo recibirlo.",
+        "Entro directamente a la página oficial de la entidad y busco el bono y sus requisitos.",
+        "Reviso los comentarios para ver si alguien recibió una respuesta después de completar el formulario.",
+        "Busco otras publicaciones sobre el bono y compruebo si comparten el mismo enlace de inscripción.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Alguien te escribe por WhatsApp. Dice trabajar en Talento Humano y pide nombres, correos y cédulas del personal para una “actualización urgente”. ¿Qué haces?",
+      "prompt": "Te escriben por WhatsApp para pedirte nombres, correos y cédulas del personal. La persona dice ser de Talento Humano y conoce el nombre de tu área. ¿Qué haces primero?",
       "options": [
-        "Envío la lista para completar la actualización.",
-        "Envío solo una parte de la lista como ejemplo.",
-        "Pregunto a Talento Humano usando el teléfono o correo de la empresa.",
+        "Pregunto a otras personas del equipo si recibieron la solicitud y si alguien ya respondió.",
+        "Le pido al remitente el número de trámite y el nombre de quien autorizó la actualización.",
+        "Llamo a Talento Humano al número que figura en el directorio de la empresa y pregunto por la solicitud.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "En redes sociales encuentras una computadora a buen precio. El vendedor te pide transferir dinero a una cuenta personal para apartarla. ¿Qué haces?",
+      "prompt": "Encuentras una computadora usada en una plataforma que ofrece protección al comprador. El vendedor tiene buenas reseñas y ofrece un descuento si le transfieres directamente. ¿Cómo harías el pago?",
       "options": [
-        "Transfiero el dinero para que no la vendan.",
-        "Reviso si la tienda es confiable y qué opciones de pago ofrece.",
-        "Pido una foto de la cédula del vendedor y luego transfiero.",
+        "Transfiero una parte para reservarla y pago el saldo cuando compruebe que el equipo funciona.",
+        "Hago el pago mediante la plataforma y reviso las condiciones de protección para esa compra.",
+        "Pido que el vendedor detalle el acuerdo en el chat de la plataforma antes de transferir.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Vendes un equipo usado. El comprador te muestra una imagen que dice que hizo la transferencia, pero el dinero aún no aparece en tu cuenta. ¿Qué haces?",
+      "prompt": "Vendes un equipo usado. El comprador muestra un comprobante con tus datos y el monto acordado. Dice que la transferencia puede tardar y que el mensajero ya espera. ¿Cuándo entregas el equipo?",
       "options": [
-        "Entrego el equipo porque la imagen muestra el pago.",
-        "Pido otra imagen del pago y entrego el equipo.",
-        "Espero a que el dinero aparezca en mi cuenta antes de entregar el equipo.",
+        "Cuando el comprador me mande el comprobante original descargado desde su aplicación bancaria.",
+        "Cuando compruebe que el documento incluye una referencia, la fecha y mis datos bancarios.",
+        "Cuando pueda ver que el dinero se acreditó en mi cuenta por el valor acordado.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Una factura de un proveedor aprobado aparece en la página que usa tu trabajo para revisar compras. El valor y los productos coinciden con el pedido. ¿Qué haces?",
+      "prompt": "En el sistema habitual de compras aparece una factura de un proveedor aprobado. Los productos, el valor y la cuenta bancaria coinciden con el pedido y el registro. ¿Qué haces?",
       "options": [
-        "Sigo los pasos normales de recepción y pago.",
-        "Rechazo la factura porque podría ser falsa.",
-        "Pago a otra cuenta si luego me la envían por correo.",
+        "Envío la factura a revisión por el procedimiento que usamos normalmente para autorizar el pago.",
+        "Le pido al proveedor otra copia por correo para comparar los datos antes de tramitarla.",
+        "Dejo la factura pendiente hasta que el proveedor vuelva a confirmar por teléfono su cuenta bancaria.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Encuentras una memoria USB abandonada junto a los computadores de la oficina. ¿Qué haces?",
+      "prompt": "Encuentras una memoria USB en una sala de reuniones. La etiqueta tiene el nombre de un proyecto de tu equipo. ¿Qué haces con ella?",
       "options": [
-        "La conecto para saber a quién pertenece.",
-        "No la conecto y aviso al personal responsable.",
-        "Se la paso a un compañero para que revise su contenido.",
+        "La dejo con la persona que coordina el proyecto para que identifique a su dueño.",
+        "La entrego a soporte sin conectarla y les digo en qué sala la encontré.",
+        "La llevo a un computador compartido para comprobar si tiene archivos que indiquen de quién es.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Una persona que no conoces quiere entrar contigo a una oficina donde solo puede ingresar el personal. Dice que olvidó su identificación. ¿Qué haces?",
+      "prompt": "Al entrar a una oficina reservada para el personal, alguien te pide que le sostengas la puerta. Lleva una caja con el nombre de una persona de tu equipo. ¿Qué haces?",
       "options": [
-        "La dejo entrar para no hacerla esperar.",
-        "Le pregunto su nombre y la dejo pasar si responde.",
-        "Le indico que debe identificarse en recepción.",
+        "Compruebo el nombre de la etiqueta y lo acompaño hasta el puesto de esa persona.",
+        "Reviso que la orden de entrega coincida con la etiqueta y le permito pasar con la caja.",
+        "Le indico dónde registrar la entrega y aviso al destinatario por el chat de trabajo.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Recepción te avisó que llegaría una persona a revisar la impresora. Cuando llega, recepción confirma que es la visita esperada. El procedimiento indica que debe estar acompañada. ¿Qué haces?",
+      "prompt": "Recepción confirma que la persona que llegó a revisar la impresora es la visita programada. La impresora está en una zona donde las visitas pueden entrar acompañadas. ¿Cómo atiendes la visita?",
       "options": [
-        "Cancelo la visita porque no conozco a esa persona.",
-        "La acompaño mientras revisa la impresora.",
-        "La dejo trabajar sola y le doy mi contraseña para que termine.",
+        "La acompaño hasta la impresora y regreso a mi puesto cuando empieza a trabajar.",
+        "Acompaño a la persona hasta la impresora y permanezco allí mientras realiza la revisión.",
+        "Le pido que vuelva cuando esté disponible la persona que programó la visita.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Quieres pedir a un asistente de inteligencia artificial que resuma una hoja de cálculo con nombres, correos y cédulas de otras personas. ¿Qué haces?",
+      "prompt": "Quieres usar un asistente de IA aprobado por tu institución para resumir tendencias de una encuesta. La hoja original contiene nombres, correos y cédulas además de las respuestas. ¿Qué información compartes con la herramienta?",
       "options": [
-        "Copio la hoja porque solo necesito un resumen.",
-        "Copio la hoja y le pido que no guarde los datos.",
-        "Quito los datos personales antes de usar la herramienta.",
+        "Una copia de la hoja sin nombres, conservando los correos para distinguir cada respuesta.",
+        "Una muestra de pocas filas de la hoja original, para compartir menos datos.",
+        "Una tabla con los totales por respuesta, sin incluir los registros de cada persona.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Le preguntas a un asistente de inteligencia artificial cómo pedir un certificado de tu institución. Te indica una página y dice que allí se hace el trámite. ¿Qué haces antes de ingresar tus datos?",
+      "prompt": "Un asistente de IA te recomienda una página para pedir un certificado. La página parece pertenecer a tu institución y solicita tu cédula. ¿Cómo verificas dónde se hace el trámite?",
       "options": [
-        "Busco el trámite en la página oficial de la institución.",
-        "Ingreso mis datos en la página que indicó el asistente.",
-        "Le pregunto al mismo asistente si la página es segura.",
+        "Entro por mi cuenta al portal de la institución y busco allí el trámite del certificado.",
+        "Le pido al asistente la fuente de su respuesta y uso el enlace si vuelve a confirmarlo.",
+        "Busco el nombre de la página sugerida y uso el primer resultado si menciona el certificado.",
         "No estoy seguro/a."
       ]
     },
     {
-      "prompt": "Tu institución permite usar un asistente de inteligencia artificial para mejorar textos públicos. Quieres corregir una invitación que no contiene datos personales ni información reservada. ¿Qué haces?",
+      "prompt": "Tu institución permite usar una herramienta de IA aprobada para mejorar textos públicos. Quieres corregir una invitación que ya se publicó y solo requiere cambios de redacción. ¿Qué haces?",
       "options": [
-        "Uso la herramienta permitida y reviso el texto antes de enviarlo.",
-        "Evito usarla incluso para ese tipo de texto.",
-        "Agrego información reservada para que la invitación quede más completa.",
+        "Uso la herramienta aprobada y reviso que el texto conserve la fecha y el lugar del evento.",
+        "Pido una autorización especial antes de usar la herramienta, aunque la política permite editar textos públicos.",
+        "Uso la herramienta aprobada y publico el borrador si la redacción se lee bien en la vista previa.",
         "No estoy seguro/a."
       ]
     }
