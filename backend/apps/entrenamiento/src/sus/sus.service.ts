@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/entrenamiento/client';
 import { pseudonym } from '@comun';
 import type { JwtPayload } from '@comun';
-import { ASSESSMENT_VERSION } from '../assessments/questionnaire';
+import { ASSESSMENT_VERSIONS } from '../assessments/questionnaire';
 import { ASSESSMENT_SCENARIOS } from '../assessments/scenario-cohort';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSusResponseDto } from './create-sus-response.dto';
@@ -30,13 +30,11 @@ export class SusService {
         select: { scenarioId: true },
         distinct: ['scenarioId'],
       }),
-      this.prisma.assessment.findUnique({
+      this.prisma.assessment.findFirst({
         where: {
-          participantId_version_phase: {
-            participantId,
-            version: ASSESSMENT_VERSION,
-            phase: 'POST',
-          },
+          participantId,
+          version: { in: ASSESSMENT_VERSIONS },
+          phase: 'POST',
         },
         select: { id: true },
       }),

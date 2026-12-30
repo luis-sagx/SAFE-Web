@@ -9,15 +9,14 @@ import {
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
 import { DateRangeQueryDto } from '../common/date-range-query.dto';
-import { QUESTIONNAIRE } from './questionnaire';
 @Controller('assessments')
 @UseGuards(JwtAuthGuard)
 export class AssessmentsController {
   constructor(private readonly assessments: AssessmentsService) {}
   @Get('questionnaire')
   @UseGuards(ParticipantGuard)
-  questionnaire() {
-    return QUESTIONNAIRE;
+  questionnaire(@CurrentParticipant() participant: JwtPayload) {
+    return this.assessments.questionnaire(participant.sub);
   }
   @Get('status')
   @UseGuards(ParticipantGuard)

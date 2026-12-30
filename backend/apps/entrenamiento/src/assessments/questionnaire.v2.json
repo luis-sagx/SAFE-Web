@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "items": {
+    "2": {
+      "prompt": "Agendaste una cita por teléfono. Al día siguiente recibes un correo con la hora correcta y un botón para confirmarla. Entras por tu cuenta al portal donde consultaste la disponibilidad y encuentras allí la misma cita pendiente de confirmación. ¿Qué haces?",
+      "options": [
+        "Confirmo la cita desde el portal al que entré por mi cuenta y reviso que quede registrada.",
+        "Respondo al correo para confirmar mi asistencia y pido que me envíen un comprobante.",
+        "Uso el botón del correo porque la fecha y la hora coinciden con mi cita.",
+        "No estoy seguro/a."
+      ]
+    },
+    "5": {
+      "prompt": "Estacionaste tu carro en una zona de pago. Más tarde recibes un SMS que dice que tienes una multa y ofrece un descuento si pagas hoy desde el enlace. El mensaje incluye la placa correcta. ¿Cómo compruebas si existe la multa?",
+      "options": [
+        "Abro el enlace del SMS y comparo la ubicación que aparece con el lugar donde estacioné.",
+        "Entro al sitio oficial del municipio por mi cuenta y consulto las multas con mi placa.",
+        "Respondo al SMS para pedir una foto de la infracción antes de decidir si uso el enlace.",
+        "No estoy seguro/a."
+      ]
+    },
+    "6": {
+      "prompt": "Esperas un paquete. Recibes un SMS con el nombre de la tienda y un enlace para pagar un cargo de entrega. ¿Cómo verificas si ese cargo corresponde a tu pedido?",
+      "options": [
+        "Abro la página del SMS y comparo el número de pedido que aparece con el de mi compra.",
+        "Entro por mi cuenta a la tienda donde compré y consulto las condiciones de entrega de ese pedido.",
+        "Respondo al SMS para pedir el número de guía y lo comparo con el que recibí al comprar.",
+        "No estoy seguro/a."
+      ]
+    },
+    "8": {
+      "prompt": "La pantalla de tu computador del trabajo deja de responder. Llamas al número de soporte del directorio interno. La persona que te atiende abre un caso y te pide reiniciar el computador para ver si la pantalla vuelve a funcionar. ¿Qué haces?",
+      "options": [
+        "Reinicio el computador mientras sigo en la llamada y le digo a soporte si la pantalla responde.",
+        "Cuelgo y espero a que me devuelvan la llamada antes de reiniciar el computador.",
+        "Pido que programen una visita técnica antes de intentar el reinicio.",
+        "No estoy seguro/a."
+      ]
+    },
+    "9": {
+      "prompt": "Recibes una llamada y la voz se parece a la de tu jefa. Te pide pagar un anticipo que todavía no consta en el sistema de compras. Dice que la reserva vence hoy. ¿Qué haces?",
+      "options": [
+        "Le pido que confirme el pedido por escrito en el chat y tramito el pago si responde.",
+        "Dejo el pago pendiente y solicito la autorización en el sistema de compras de mi trabajo.",
+        "Envío un anticipo menor para mantener la reserva y dejo el resto pendiente de autorización.",
+        "No estoy seguro/a."
+      ]
+    },
+    "11": {
+      "prompt": "En redes sociales, una cuenta que usa el nombre y el logotipo de una entidad pública se presenta como su perfil oficial. Anuncia un bono y ofrece un enlace de inscripción. ¿Cómo compruebas si la entidad publicó ese trámite?",
+      "options": [
+        "Entro directamente a la página oficial de la entidad y busco el bono y sus requisitos.",
+        "Reviso los comentarios para ver si alguien recibió una respuesta después de completar el formulario.",
+        "Busco otras publicaciones sobre el bono y compruebo si comparten el mismo enlace de inscripción.",
+        "No estoy seguro/a."
+      ]
+    }
+  }
+}

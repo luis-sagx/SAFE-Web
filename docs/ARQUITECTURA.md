@@ -713,6 +713,13 @@ módulos, **sin exigir aprobación**. Usa las mismas 21 preguntas y versión
 que la inicial. Ambas entregas son únicas por fase y versión. Esto no cambia
 los umbrales ni los requisitos del certificado.
 
+La versión 2 conserva el orden fijo en ambas fases y asigna tres preguntas a
+cada módulo. Los bloques son phishing (1–3), smishing (4–6), vishing (7–9),
+suplantación de identidad (10–12), estafa electrónica (13–15), riesgo físico
+(16–18) y asistentes de IA (19–21). Las evaluaciones ya registradas conservan la
+versión de su cuestionario. El análisis y el CSV identifican la versión de
+cada par y calculan diferencias solo entre entregas de la misma versión.
+
 Quienes tenían corridas antes de incorporar la encuesta conservan su avance.
 Pueden responder la final, pero quedan identificados como **sin medición
 inicial** y excluidos de la comparación individual pre/post. La exención se

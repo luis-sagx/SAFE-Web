@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 import {
   AGE_RANGES,
-  ASSESSMENT_VERSION,
+  ASSESSMENT_VERSIONS,
   CONSENT_VERSION,
   GENDERS,
 } from './questionnaire';
@@ -20,7 +20,7 @@ export class CreateAssessmentDto {
     message: 'Selecciona una fase de evaluación válida.',
   })
   phase: 'PRE' | 'POST';
-  @Equals(ASSESSMENT_VERSION, {
+  @IsIn(ASSESSMENT_VERSIONS, {
     message: 'La versión de la encuesta no es válida.',
   })
   version: number;

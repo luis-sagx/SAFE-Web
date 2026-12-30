@@ -13,7 +13,7 @@ import {
 } from '@comun';
 import { Prisma } from '../../../../generated/entrenamiento/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { ASSESSMENT_VERSION } from '../assessments/questionnaire';
+import { ASSESSMENT_VERSIONS } from '../assessments/questionnaire';
 import { SUS_VERSION } from '../sus/sus-survey';
 import { CreateRunDto } from './dto/create-run.dto';
 import { calculateProgress, TOTALS, THRESHOLDS } from './progreso';
@@ -51,14 +51,13 @@ export class RunsService {
   }
 
   async create(participant: JwtPayload, dto: CreateRunDto) {
-    const baseline = await this.prisma.assessment.findUnique({
+    const baseline = await this.prisma.assessment.findFirst({
       where: {
-        participantId_version_phase: {
-          participantId: participant.sub,
-          version: 1,
-          phase: 'PRE',
-        },
+        participantId: participant.sub,
+        version: { in: ASSESSMENT_VERSIONS },
+        phase: 'PRE',
       },
+      select: { id: true },
     });
     if (!baseline) {
       throw new ConflictException(
@@ -154,13 +153,11 @@ export class RunsService {
       Promise.all(
         modules.map((module) => this.progress(participant.sub, module)),
       ),
-      this.prisma.assessment.findUnique({
+      this.prisma.assessment.findFirst({
         where: {
-          participantId_version_phase: {
-            participantId: participant.sub,
-            version: ASSESSMENT_VERSION,
-            phase: 'POST',
-          },
+          participantId: participant.sub,
+          version: { in: ASSESSMENT_VERSIONS },
+          phase: 'POST',
         },
         select: { id: true },
       }),

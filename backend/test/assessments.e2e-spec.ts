@@ -8,13 +8,14 @@ import {
   type TestEnvironment,
 } from './entrenamiento.e2e';
 import { ASSESSMENT_SCENARIOS } from '../apps/entrenamiento/src/assessments/scenario-cohort';
+import { CURRENT_ASSESSMENT_VERSION } from '../apps/entrenamiento/src/assessments/questionnaire';
 
 describe('Encuesta del estudio (e2e)', () => {
   let env: TestEnvironment;
   let access: string;
   const body = {
     phase: 'PRE',
-    version: 1,
+    version: CURRENT_ASSESSMENT_VERSION,
     ageRange: '18 - 29 años',
     gender: 'Femenino',
     answers: [1, 0, 0, 2, 1, 1, 2, 0, 1, 2, 0, 2, 1, 2, 0, 1, 2, 1, 2, 0, 0],

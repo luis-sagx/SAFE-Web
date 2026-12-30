@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AssessmentsController } from './assessments.controller';
 import { AssessmentsService } from './assessments.service';
 import type { CreateAssessmentDto } from './create-assessment.dto';
+import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
 
 interface StoredAssessment extends Omit<CreateAssessmentDto, 'answers'> {
   participantId: string;
@@ -20,10 +21,11 @@ interface StoredAssessment extends Omit<CreateAssessmentDto, 'answers'> {
 describe('Contrato HTTP de las evaluaciones', () => {
   let app: INestApplication;
   let jwt: JwtService;
+  let attemptedScenarios: readonly string[];
   const rows: StoredAssessment[] = [];
   const submission = {
-    phase: 'PRE',
-    version: 1,
+    phase: 'PRE' as const,
+    version: 2,
     ageRange: '18 - 29 años',
     gender: 'Femenino',
     answers: [1, 0, 0, 2, 1, 1, 2, 0, 1, 2, 0, 2, 1, 2, 0, 1, 2, 1, 2, 0, 0],
@@ -47,12 +49,12 @@ describe('Contrato HTTP de las evaluaciones', () => {
               findMany: ({
                 where,
               }: {
-                where: { version: number; participantId?: string };
+                where: { version: { in: number[] }; participantId?: string };
               }) =>
                 Promise.resolve(
                   rows.filter(
                     (row) =>
-                      row.version === where.version &&
+                      where.version.in.includes(row.version) &&
                       (!where.participantId ||
                         row.participantId === where.participantId),
                   ),
@@ -74,7 +76,12 @@ describe('Contrato HTTP de las evaluaciones', () => {
                 return Promise.resolve(stored);
               },
             },
-            scenarioRun: { findMany: () => Promise.resolve([]) },
+            scenarioRun: {
+              findMany: () =>
+                Promise.resolve(
+                  attemptedScenarios.map((scenarioId) => ({ scenarioId })),
+                ),
+            },
           },
         },
       ],
@@ -85,6 +92,7 @@ describe('Contrato HTTP de las evaluaciones', () => {
   });
   beforeEach(() => {
     rows.length = 0;
+    attemptedScenarios = [];
   });
   afterAll(async () => app.close());
 
@@ -133,13 +141,54 @@ describe('Contrato HTTP de las evaluaciones', () => {
       .expect(200);
     const body = res.body as { questions: { id: number; options: string[] }[] };
     expect(body.questions).toHaveLength(21);
+    expect(res.body as unknown).toMatchObject({ version: 2 });
     expect(body.questions.map((question) => question.id)).toEqual(
       Array.from({ length: 21 }, (_, index) => index + 1),
     );
     expect(
-      body.questions.every((question) => question.options.length === 4),
+      body.questions.every(
+        ({ options }) =>
+          options.length === 4 && options[3] === 'No estoy seguro/a.',
+      ),
     ).toBe(true);
     expect(res.text).not.toContain('answerKey');
+  });
+  it('rechaza un formulario inicial desactualizado antes de guardar respuestas', async () => {
+    const res = await server()
+      .post('/api/assessments')
+      .set('Authorization', `Bearer ${await token()}`)
+      .send({ ...submission, version: 1 })
+      .expect(409);
+    expect(res.text).toContain('Actualiza la página');
+    expect(rows).toHaveLength(0);
+  });
+  it('entrega y acepta la versión de la inicial para la evaluación final', async () => {
+    attemptedScenarios = ASSESSMENT_SCENARIOS;
+    rows.push({
+      ...submission,
+      version: 1,
+      participantId: 'owner',
+      participantSeq: 77,
+      score: 10,
+      answerRows: [],
+    });
+    const authorization = `Bearer ${await token()}`;
+    const res = await server()
+      .get('/api/assessments/questionnaire')
+      .set('Authorization', authorization)
+      .expect(200);
+    expect(res.body as unknown).toMatchObject({ version: 1 });
+    await server()
+      .post('/api/assessments')
+      .set('Authorization', authorization)
+      .send({ ...submission, phase: 'POST' })
+      .expect(409);
+    await server()
+      .post('/api/assessments')
+      .set('Authorization', authorization)
+      .send({ ...submission, version: 1, phase: 'POST' })
+      .expect(201);
+    expect(rows[1]).toMatchObject({ version: 1, phase: 'POST', score: 21 });
   });
   it.each([
     { participantId: 'victim' },
@@ -147,7 +196,7 @@ describe('Contrato HTTP de las evaluaciones', () => {
     { score: 21 },
     { answers: [] },
     { answers: Array.from({ length: 21 }, () => 4) },
-    { version: 2 },
+    { version: 3 },
   ])('rechaza envío manipulado sin guardar datos %j', async (override) => {
     await server()
       .post('/api/assessments')

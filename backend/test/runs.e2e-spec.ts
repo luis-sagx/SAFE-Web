@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { CURRENT_ASSESSMENT_VERSION } from '../apps/entrenamiento/src/assessments/questionnaire';
 import { PrismaService } from '../apps/entrenamiento/src/prisma/prisma.service';
 import {
   run,
@@ -28,7 +29,7 @@ describe('Corridas (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         phase: 'PRE',
-        version: 1,
+        version: CURRENT_ASSESSMENT_VERSION,
         ageRange: '18 - 29 años',
         gender: 'Prefiero no decirlo',
         answers: Array.from({ length: 21 }, () => 3),
