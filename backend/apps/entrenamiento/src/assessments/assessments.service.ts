@@ -96,7 +96,7 @@ export class AssessmentsService {
               answer,
             })),
           },
-          score: scoreAssessment(dto.answers),
+          score: scoreAssessment(dto.version, dto.answers),
           consentAccepted: dto.consentAccepted ?? null,
           consentVersion: dto.consentVersion ?? null,
         },

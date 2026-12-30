@@ -5,6 +5,8 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
 import { getQuestionnaire, scoreAssessment } from './questionnaire';
+import originalQuestionnaire from './questionnaire.v1.json';
+import revisedQuestionnaire from './questionnaire.v2.json';
 import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
 const participant: JwtPayload = {
   sub: 'private-id',
@@ -46,21 +48,30 @@ function fixture({ ids = [] as string[], phases = [] as string[] } = {}) {
   return { service: new AssessmentsService(prisma), rows };
 }
 describe('Evaluaciones del estudio', () => {
-  it('puntúa aciertos sin dar puntos a la incertidumbre', () => {
-    expect(scoreAssessment(correct)).toBe(21);
-    expect(scoreAssessment(Array.from({ length: 21 }, () => 3))).toBe(0);
-  });
-  it('corrige los cruces de categoría en las posiciones previstas', () => {
-    const original = getQuestionnaire(1);
-    const revised = getQuestionnaire(2);
-    expect(
-      revised.questions
-        .filter(
-          ({ prompt }, index) => prompt !== original.questions[index].prompt,
-        )
-        .map(({ id }) => id),
-    ).toEqual([2, 5, 6, 8, 9, 11]);
-  });
+  it.each([originalQuestionnaire, revisedQuestionnaire])(
+    'sirve las preguntas de la versión $version en orden y sin revelar la clave',
+    ({ version, ageRanges, genders, items }) => {
+      expect(items).toHaveLength(21);
+      expect(getQuestionnaire(version)).toEqual({
+        version,
+        ageRanges,
+        genders,
+        questions: items.map((item, index) => ({ id: index + 1, ...item })),
+      });
+    },
+  );
+  it.each([1, 2])(
+    'puntúa los aciertos de la versión %i sin dar puntos a la incertidumbre',
+    (version) => {
+      expect(scoreAssessment(version, correct)).toBe(21);
+      expect(
+        scoreAssessment(
+          version,
+          Array.from({ length: 21 }, () => 3),
+        ),
+      ).toBe(0);
+    },
+  );
   it('exige inicial a una cuenta sin excepción aunque existan corridas posteriores', async () => {
     expect(
       await fixture({ ids: [...ASSESSMENT_SCENARIOS] }).service.status(
