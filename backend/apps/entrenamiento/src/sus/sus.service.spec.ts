@@ -46,7 +46,7 @@ function fixture({
         Promise.resolve(ids.map((scenarioId) => ({ scenarioId }))),
     },
     assessment: {
-      findUnique: () => Promise.resolve(posttest ? { id: 'posttest' } : null),
+      findFirst: () => Promise.resolve(posttest ? { id: 'posttest' } : null),
     },
   } as unknown as PrismaService;
   return { service: new SusService(prisma), rows };

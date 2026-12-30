@@ -72,6 +72,7 @@ export default function AssessmentResults() {
             <thead>
               <tr className="border-b border-hairline text-muted">
                 <th className="p-3">Seudónimo</th>
+                <th className="p-3">Versión</th>
                 <th className="p-3">Inicial</th>
                 <th className="p-3">Final</th>
                 <th className="p-3">Diferencia</th>
@@ -79,8 +80,9 @@ export default function AssessmentResults() {
             </thead>
             <tbody>
               {results.rows.map((row) => (
-                <tr key={row.pseudonym} className="border-b border-hairline">
+                <tr key={`${row.pseudonym}:${row.version}`} className="border-b border-hairline">
                   <td className="p-3">{row.pseudonym}</td>
+                  <td className="p-3">{row.version}</td>
                   <td className="p-3">{row.pretest?.score ?? (row.baselineMissing ? 'Sin medición inicial' : 'Pendiente')}</td>
                   <td className="p-3">{row.posttest?.score ?? 'Pendiente'}</td>
                   <td className="p-3">{row.pretest && row.posttest ? row.improvement ?? '—' : 'No comparable'}</td>

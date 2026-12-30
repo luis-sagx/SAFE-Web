@@ -32,7 +32,7 @@ describe('AssessmentResults', () => {
     expect(screen.queryByRole('table')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     const row = (await screen.findByText('P001')).closest('tr')!
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['P001', '0', '3', '3'])
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['P001', '1', '0', '3', '3'])
     expect(screen.queryByRole('alert')).toBeNull()
     expect((screen.getByRole('button', { name: 'Exportar CSV' }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -40,8 +40,8 @@ describe('AssessmentResults', () => {
   it('distingue pares, pendientes y falta de medición inicial sin inventar diferencias', async () => {
     const rows: AssessmentResult[] = [
       { pseudonym: 'P001', version: 1, baselineMissing: false, pretest: response(7), posttest: response(7), improvement: 0 },
-      { pseudonym: 'P002', version: 1, baselineMissing: false, pretest: response(9), posttest: response(6), improvement: -3 },
-      { pseudonym: 'P003', version: 1, baselineMissing: false, pretest: response(8), posttest: null, improvement: null },
+      { pseudonym: 'P002', version: 2, baselineMissing: false, pretest: response(9), posttest: response(6), improvement: -3 },
+      { pseudonym: 'P003', version: 2, baselineMissing: false, pretest: response(8), posttest: null, improvement: null },
       { pseudonym: 'P004', version: 1, baselineMissing: true, pretest: null, posttest: response(12), improvement: null },
       { pseudonym: 'P005', version: 1, baselineMissing: false, pretest: null, posttest: null, improvement: null },
       { pseudonym: 'P006', version: 1, baselineMissing: false, pretest: response(4), posttest: response(5), improvement: null },
@@ -50,12 +50,12 @@ describe('AssessmentResults', () => {
     render(<AssessmentResults />)
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['P001', '7', '7', '0'],
-      ['P002', '9', '6', '-3'],
-      ['P003', '8', 'Pendiente', 'No comparable'],
-      ['P004', 'Sin medición inicial', '12', 'No comparable'],
-      ['P005', 'Pendiente', 'Pendiente', 'No comparable'],
-      ['P006', '4', '5', '—'],
+      ['P001', '1', '7', '7', '0'],
+      ['P002', '2', '9', '6', '-3'],
+      ['P003', '2', '8', 'Pendiente', 'No comparable'],
+      ['P004', '1', 'Sin medición inicial', '12', 'No comparable'],
+      ['P005', '1', 'Pendiente', 'Pendiente', 'No comparable'],
+      ['P006', '1', '4', '5', '—'],
     ])
   })
 })

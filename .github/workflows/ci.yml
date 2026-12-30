@@ -365,9 +365,12 @@ jobs:
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 
           # La evaluación inicial es obligatoria antes de registrar corridas.
+          questionnaire_version=$(curl -fsS http://localhost:8080/api/assessments/questionnaire \
+            -H "Authorization: Bearer $token" \
+            | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["version"]))')
           curl -fsS -X POST http://localhost:8080/api/assessments \
             -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-            -d '{"phase":"PRE","version":1,"ageRange":"18 - 29 años","gender":"Prefiero no decirlo","answers":[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]}' \
+            -d '{"phase":"PRE","version":'"$questionnaire_version"',"ageRange":"18 - 29 años","gender":"Prefiero no decirlo","answers":[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]}' \
             > /dev/null
 
           curl -fsS -X POST http://localhost:8080/api/runs \

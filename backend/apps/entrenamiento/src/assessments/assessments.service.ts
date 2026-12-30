@@ -4,7 +4,12 @@ import type { JwtPayload } from '@comun';
 import { Prisma } from '../../../../generated/entrenamiento/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
-import { ASSESSMENT_VERSION, scoreAssessment } from './questionnaire';
+import {
+  ASSESSMENT_VERSIONS,
+  CURRENT_ASSESSMENT_VERSION,
+  getQuestionnaire,
+  scoreAssessment,
+} from './questionnaire';
 import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
 import { dateRange } from '../common/date-range';
 import type { DateRangeQueryDto } from '../common/date-range-query.dto';
@@ -13,19 +18,44 @@ import type { DateRangeQueryDto } from '../common/date-range-query.dto';
 export class AssessmentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async status(participantId: string) {
-    const [assessments, runs] = await Promise.all([
-      this.prisma.assessment.findMany({
-        where: { participantId, version: ASSESSMENT_VERSION },
-      }),
-      this.prisma.scenarioRun.findMany({
-        where: { participantId },
-        select: { scenarioId: true },
-        distinct: ['scenarioId'],
-      }),
-    ]);
-    const pretestCompleted = assessments.some((row) => row.phase === 'PRE');
-    const posttestCompleted = assessments.some((row) => row.phase === 'POST');
+  private async participantAssessments(participantId: string) {
+    const assessments = await this.prisma.assessment.findMany({
+      where: { participantId, version: { in: ASSESSMENT_VERSIONS } },
+      select: { phase: true, version: true },
+      orderBy: { version: 'asc' },
+    });
+    const initial = assessments.find((row) => row.phase === 'PRE');
+    const version =
+      initial?.version ?? assessments[0]?.version ?? CURRENT_ASSESSMENT_VERSION;
+    return {
+      version,
+      pretestCompleted: initial !== undefined,
+      posttestCompleted: assessments.some(
+        (row) => row.phase === 'POST' && row.version === version,
+      ),
+    };
+  }
+
+  async questionnaire(participantId: string) {
+    const { version } = await this.participantAssessments(participantId);
+    return getQuestionnaire(version);
+  }
+
+  async status(participantId: string, expectedVersion?: number) {
+    const [{ version, pretestCompleted, posttestCompleted }, runs] =
+      await Promise.all([
+        this.participantAssessments(participantId),
+        this.prisma.scenarioRun.findMany({
+          where: { participantId },
+          select: { scenarioId: true },
+          distinct: ['scenarioId'],
+        }),
+      ]);
+    if (expectedVersion !== undefined && expectedVersion !== version) {
+      throw new ConflictException(
+        'La versión de esta evaluación cambió. Actualiza la página para cargar el cuestionario que te corresponde.',
+      );
+    }
     const attempted = new Set(runs.map((run) => run.scenarioId));
     return {
       pretestRequired: !pretestCompleted,
@@ -40,7 +70,7 @@ export class AssessmentsService {
   }
 
   async create(participant: JwtPayload, dto: CreateAssessmentDto) {
-    const status = await this.status(participant.sub);
+    const status = await this.status(participant.sub, dto.version);
     if (dto.phase === 'PRE' && !status.pretestRequired) {
       throw new ConflictException(
         'La evaluación inicial ya existe o no corresponde a tu recorrido.',
@@ -66,7 +96,7 @@ export class AssessmentsService {
               answer,
             })),
           },
-          score: scoreAssessment(dto.answers),
+          score: scoreAssessment(dto.version, dto.answers),
           consentAccepted: dto.consentAccepted ?? null,
           consentVersion: dto.consentVersion ?? null,
         },
@@ -87,28 +117,26 @@ export class AssessmentsService {
     const range = dateRange(query);
     const matchingAssessments = range
       ? await this.prisma.assessment.findMany({
-          where: { version: ASSESSMENT_VERSION, submittedAt: range },
-          select: { participantId: true },
+          where: {
+            version: { in: ASSESSMENT_VERSIONS },
+            submittedAt: range,
+          },
+          select: { participantId: true, version: true },
         })
       : undefined;
-    const participantIds = matchingAssessments
-      ? [...new Set(matchingAssessments.map((row) => row.participantId))]
-      : undefined;
     const assessments = await this.prisma.assessment.findMany({
-      where: {
-        version: ASSESSMENT_VERSION,
-        ...(participantIds ? { participantId: { in: participantIds } } : {}),
-      },
+      where: matchingAssessments
+        ? { OR: matchingAssessments }
+        : { version: { in: ASSESSMENT_VERSIONS } },
+      orderBy: [{ participantSeq: 'asc' }, { version: 'asc' }],
       include: { answerRows: true },
     });
-    const participants = new Map<string, number>();
-    for (const row of assessments)
-      participants.set(row.participantId, row.participantSeq);
-    const byParticipant = new Map<string, typeof assessments>();
+    const pairs = new Map<string, typeof assessments>();
     for (const row of assessments) {
-      const rows = byParticipant.get(row.participantId) ?? [];
+      const key = `${row.participantId}:${row.version}`;
+      const rows = pairs.get(key) ?? [];
       rows.push(row);
-      byParticipant.set(row.participantId, rows);
+      pairs.set(key, rows);
     }
     const response = (row: (typeof assessments)[number] | undefined) =>
       row
@@ -122,25 +150,24 @@ export class AssessmentsService {
             score: row.score,
           }
         : null;
-    const rows = [...participants]
-      .sort((a, b) => a[1] - b[1])
-      .map(([id, seq]) => {
-        const rows = byParticipant.get(id) ?? [];
-        const pretest = response(rows.find((row) => row.phase === 'PRE'));
-        const posttest = response(rows.find((row) => row.phase === 'POST'));
-        return {
-          pseudonym: pseudonym(seq),
-          version: ASSESSMENT_VERSION,
-          baselineMissing: !pretest,
-          pretest,
-          posttest,
-          improvement:
-            pretest && posttest ? posttest.score - pretest.score : null,
-        };
-      });
+    const rows = [...pairs.values()].map((rows) => {
+      const { participantSeq, version } = rows[0];
+      const pretest = response(rows.find((row) => row.phase === 'PRE'));
+      const posttest = response(rows.find((row) => row.phase === 'POST'));
+      return {
+        pseudonym: pseudonym(participantSeq),
+        version,
+        baselineMissing: !pretest,
+        pretest,
+        posttest,
+        improvement:
+          pretest && posttest ? posttest.score - pretest.score : null,
+      };
+    });
     return {
       rows,
-      participantCount: rows.length,
+      participantCount: new Set(assessments.map((row) => row.participantId))
+        .size,
       measurementCount: matchingAssessments?.length ?? assessments.length,
     };
   }

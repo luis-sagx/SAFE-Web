@@ -4,7 +4,9 @@ import type { JwtPayload } from '@comun';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './create-assessment.dto';
-import { QUESTIONNAIRE, scoreAssessment } from './questionnaire';
+import { getQuestionnaire, scoreAssessment } from './questionnaire';
+import originalQuestionnaire from './questionnaire.v1.json';
+import revisedQuestionnaire from './questionnaire.v2.json';
 import { ASSESSMENT_SCENARIOS } from './scenario-cohort';
 const participant: JwtPayload = {
   sub: 'private-id',
@@ -15,7 +17,7 @@ const participant: JwtPayload = {
 const correct = [1, 0, 0, 2, 1, 1, 2, 0, 1, 2, 0, 2, 1, 2, 0, 1, 2, 1, 2, 0, 0];
 const dto = {
   phase: 'PRE' as const,
-  version: 1,
+  version: 2,
   ageRange: '18 - 29 años',
   gender: 'Femenino',
   answers: correct,
@@ -23,6 +25,7 @@ const dto = {
 function fixture({ ids = [] as string[], phases = [] as string[] } = {}) {
   const rows = phases.map((phase) => ({
     ...dto,
+    version: 1,
     phase,
     participantId: participant.sub,
     participantSeq: 7,
@@ -45,12 +48,30 @@ function fixture({ ids = [] as string[], phases = [] as string[] } = {}) {
   return { service: new AssessmentsService(prisma), rows };
 }
 describe('Evaluaciones del estudio', () => {
-  it('puntúa aciertos sin dar puntos a la incertidumbre', () => {
-    expect(scoreAssessment(correct)).toBe(21);
-    expect(scoreAssessment(Array.from({ length: 21 }, () => 3))).toBe(0);
-    expect(QUESTIONNAIRE.questions).toHaveLength(21);
-    expect(JSON.stringify(QUESTIONNAIRE)).not.toContain('answerKey');
-  });
+  it.each([originalQuestionnaire, revisedQuestionnaire])(
+    'sirve las preguntas de la versión $version en orden y sin revelar la clave',
+    ({ version, ageRanges, genders, items }) => {
+      expect(items).toHaveLength(21);
+      expect(getQuestionnaire(version)).toEqual({
+        version,
+        ageRanges,
+        genders,
+        questions: items.map((item, index) => ({ id: index + 1, ...item })),
+      });
+    },
+  );
+  it.each([1, 2])(
+    'puntúa los aciertos de la versión %i sin dar puntos a la incertidumbre',
+    (version) => {
+      expect(scoreAssessment(version, correct)).toBe(21);
+      expect(
+        scoreAssessment(
+          version,
+          Array.from({ length: 21 }, () => 3),
+        ),
+      ).toBe(0);
+    },
+  );
   it('exige inicial a una cuenta sin excepción aunque existan corridas posteriores', async () => {
     expect(
       await fixture({ ids: [...ASSESSMENT_SCENARIOS] }).service.status(
@@ -104,11 +125,15 @@ describe('Evaluaciones del estudio', () => {
     await expect(
       fixture({ phases: ['PRE'] }).service.create(participant, {
         ...dto,
+        version: 1,
         phase: 'POST',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     await expect(
-      fixture({ phases: ['PRE'] }).service.create(participant, dto),
+      fixture({ phases: ['PRE'] }).service.create(participant, {
+        ...dto,
+        version: 1,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
   it('guarda puntaje e identificador del token sin revelarlos al participante', async () => {
@@ -172,17 +197,30 @@ describe('Evaluaciones del estudio', () => {
     } = await service.results();
     expect(row).toMatchObject({
       pseudonym: 'P007',
+      version: 1,
       improvement: 10,
       baselineMissing: false,
     });
     expect(JSON.stringify(row)).not.toContain('private-id');
     expect(row).not.toHaveProperty('participantSeq');
   });
+  it('no calcula diferencias entre una inicial y una final de versiones distintas', async () => {
+    const { service, rows } = fixture({ phases: ['PRE', 'POST'] });
+    rows[1].version = 2;
+    expect(await service.results()).toMatchObject({
+      rows: [
+        { version: 1, posttest: null, improvement: null },
+        { version: 2, pretest: null, improvement: null },
+      ],
+      participantCount: 1,
+      measurementCount: 2,
+    });
+  });
   it('conserva el par cuando solo una evaluación del participante cae en el rango', async () => {
     const { rows } = fixture({ phases: ['PRE', 'POST'] });
     const findMany = jest
       .fn()
-      .mockResolvedValueOnce([{ participantId: participant.sub }])
+      .mockResolvedValueOnce([{ participantId: participant.sub, version: 1 }])
       .mockResolvedValueOnce(rows);
     const service = new AssessmentsService({
       assessment: { findMany },
@@ -192,16 +230,16 @@ describe('Evaluaciones del estudio', () => {
 
     expect(findMany).toHaveBeenNthCalledWith(1, {
       where: {
-        version: dto.version,
+        version: { in: [1, 2] },
         submittedAt: { gte: new Date('2026-12-24T05:00:00.000Z') },
       },
-      select: { participantId: true },
+      select: { participantId: true, version: true },
     });
     expect(findMany).toHaveBeenNthCalledWith(2, {
       where: {
-        version: dto.version,
-        participantId: { in: [participant.sub] },
+        OR: [{ participantId: participant.sub, version: 1 }],
       },
+      orderBy: [{ participantSeq: 'asc' }, { version: 'asc' }],
       include: { answerRows: true },
     });
     expect(result).toMatchObject({
@@ -249,7 +287,7 @@ describe('Evaluaciones del estudio', () => {
     { consentAccepted: false },
     { consentVersion: 'antigua' },
     { phase: 'OTRA' },
-    { version: 2 },
+    { version: 3 },
   ])('valida todas las respuestas y consentimiento %j', async (override) => {
     expect(
       (await validate(Object.assign(new CreateAssessmentDto(), dto, override)))

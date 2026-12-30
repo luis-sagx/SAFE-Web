@@ -72,7 +72,7 @@ function serviceWith(
       create: () => Promise.resolve({ createdAt: new Date() }),
     },
     assessment: {
-      findUnique: () =>
+      findFirst: () =>
         Promise.resolve(gates.posttest === false ? null : { id: 'posttest' }),
     },
     susResponse: {
@@ -322,7 +322,7 @@ describe('RunsService evaluación inicial', () => {
   it('impide registrar entrenamiento sin PRE aunque exista una exención histórica', async () => {
     const prisma = {
       scenarioRun: { create: () => Promise.resolve({ id: 'run' }) },
-      assessment: { findUnique: () => Promise.resolve(null) },
+      assessment: { findFirst: () => Promise.resolve(null) },
       assessmentBaselineExemption: {
         findUnique: () => Promise.resolve({ participantId: PARTICIPANT.sub }),
       },
